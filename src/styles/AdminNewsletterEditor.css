@@ -708,6 +708,23 @@
   filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.3));
 }
 
+/* IMPRESSION PDF*/
+@media print {
+  /* Empêche un bloc article d'être coupé en deux sur un saut de page */
+  .mag-article-row,
+  .mag-edito-box {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Force un saut de page propre avant un grand titre si nécessaire */
+  h1,
+  h2 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+}
+
 /* RESPONSIVE DESIGN */
 @media (max-width: 1200px) {
   .newsletter-editor-layout {

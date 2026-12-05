@@ -53,6 +53,11 @@ const AdminNewsletterEditor = () => {
   const [searchResults, setSearchResults] = useState([]);
   const [selectedMedia, setSelectedMedia] = useState(null); // { url, type }
 
+  // Modale de Sauvegarde (Nommage + Confirmation d'écrasement)
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [newsletterTitle, setNewsletterTitle] = useState('');
+  const [isOverwrite, setIsOverwrite] = useState(false);
+
   const GeminiLogo = () => (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M12 2L14.85 9.15L22 12L14.85 14.85L12 22L9.15 14.85L2 12L9.15 9.15L12 2Z" fill="currentColor"/>
@@ -62,6 +67,7 @@ const AdminNewsletterEditor = () => {
 
   const [data, setData] = useState({
     title: { fr: "NEWSLETTER #", en: "NEWSLETTER #" },
+    number: '',
     date: new Date().toISOString().split('T')[0],
     bannerImage: '/assets/covers/banner-news.webp',
     presidentImage: '/assets/mentions/president-mama.webp',
@@ -80,6 +86,15 @@ const AdminNewsletterEditor = () => {
     pdfPath: '',
     isPublished: false
   });
+
+  const generateDefaultTitle = () => {
+    const mois = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    const now = new Date();
+    const moisActuel = mois[now.getMonth()];
+    const anneeActuelle = now.getFullYear();
+    const num = data.number || id || '1'; 
+    return `Newsletter#${num}-${moisActuel}_${anneeActuelle}`;
+  };
 
   const execCommand = (command, value = null) => {
     document.execCommand(command, false, value);
@@ -113,6 +128,7 @@ const AdminNewsletterEditor = () => {
 
       setData({
         title: nl.title || { fr: "NEWSLETTER #", en: "NEWSLETTER #" },
+        number: nl.number || '',
         date: nl.date ? new Date(nl.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
         bannerImage: nl.coverImage || '/assets/covers/banner-news.webp',
         presidentImage: editoBlockFr?.image || nl.presidentImage || '/assets/mentions/president-mama.webp',
@@ -272,69 +288,100 @@ const AdminNewsletterEditor = () => {
     if (editingBlockId === blockId) setEditingBlockId(null);
   };
 
-  // API Pixabay dynamique (Photos + Vidéos) via le service dédié
-const handleSearchPhotos = async () => {
-  const query = searchQuery.trim();
-  if (!query) {
-    toast.warning("Veuillez saisir un mot-clé pour la recherche.");
-    setSearchResults([]);
-    setIsSearching(false);
-    return;
-  }
-
-  setIsSearching(true);
-  setSearchResults([]);
-  setSelectedMedia(null);
-
-  try {
-    // On appelle notre service propre situé dans src/api/
-    const results = await fetchPixabayMedia(query, searchType);
-
-    if (results && results.length > 0) {
-      setSearchResults(results);
-      toast.success(`Recherche de ${searchType === 'video' ? 'vidéos' : 'photos'} pour "${query}" réussie ! 📸`);
-    } else {
-      toast.warning("Aucun résultat trouvé pour ce mot-clé.");
+  // API Pixabay dynamique
+  const handleSearchPhotos = async () => {
+    const query = searchQuery.trim();
+    if (!query) {
+      toast.warning("Veuillez saisir un mot-clé pour la recherche.");
       setSearchResults([]);
+      setIsSearching(false);
+      return;
     }
-  } catch (err) {
-    console.error(err);
-    toast.error("Erreur lors de la recherche Pixabay.");
-    setSearchResults([]);
-  } finally {
-    setIsSearching(false);
-  }
-};
 
-  const handleSave = async () => {
+    setIsSearching(true);
+    setSearchResults([]);
+    setSelectedMedia(null);
+
+    try {
+      const results = await fetchPixabayMedia(query, searchType);
+
+      if (results && results.length > 0) {
+        setSearchResults(results);
+        toast.success(`Recherche de ${searchType === 'video' ? 'vidéos' : 'photos'} pour "${query}" réussie ! 📸`);
+      } else {
+        toast.warning("Aucun résultat trouvé pour ce mot-clé.");
+        setSearchResults([]);
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Erreur lors de la recherche Pixabay.");
+      setSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleOpenSaveModal = () => {
+    setNewsletterTitle(generateDefaultTitle());
+    setIsOverwrite(Boolean(id));
+    setShowSaveModal(true);
+  };
+
+  // Fonction pour visionner le PDF officiel via le backend/Supabase
+  const handleViewPDF = async () => {
+    try {
+      toast.info("Génération du PDF officiel... 📄");
+
+      if (id) {
+        const res = await newsletterService.generatePdf(id);
+        if (res?.data?.pdfPath) {
+          window.open(res.data.pdfPath, '_blank');
+          return;
+        }
+      }
+
+      toast.warning("Veuillez d'abord enregistrer la newsletter pour générer sa visionneuse PDF.");
+
+    } catch (err) {
+      console.error(err);
+      toast.error("Erreur lors de la génération du PDF : " + (err.response?.data?.error || err.message));
+    }
+  };
+
+  const confirmSave = async () => {
     try {
       const formatted = {
         ...data,
+        title: {
+          ...data.title,
+          [currentLang]: newsletterTitle
+        },
         summary: {
-          fr: data.edito.fr.substring(0, 150) + '...',
-          en: data.edito.en.substring(0, 150) + '...'
+          fr: (data.edito?.fr || '').substring(0, 150) + '...',
+          en: (data.edito?.en || '').substring(0, 150) + '...'
         },
         coverImage: data.bannerImage,
         content: {
           fr: [
-            { type: 'edito', content: data.edito.fr, image: data.presidentImage },
-            ...data.blocks.map(b => ({ ...b, text: b.text.fr }))
+            { type: 'edito', content: data.edito?.fr, image: data.presidentImage },
+            ...data.blocks.map(b => ({ ...b, text: b.text?.fr || b.text }))
           ],
           en: [
-            { type: 'edito', content: data.edito.en, image: data.presidentImage },
-            ...data.blocks.map(b => ({ ...b, text: b.text.en }))
+            { type: 'edito', content: data.edito?.en, image: data.presidentImage },
+            ...data.blocks.map(b => ({ ...b, text: b.text?.en || b.text }))
           ],
         }
       };
 
-      if (id) {
+      if (id || isOverwrite) {
         await newsletterService.update(id, formatted);
+        toast.success(`Newsletter "${newsletterTitle}" mise à jour avec succès ! 💾`);
       } else {
         await newsletterService.create(formatted);
+        toast.success(`Newsletter "${newsletterTitle}" créée avec succès ! 💾`);
       }
-      
-      toast.success("Newsletter enregistrée avec succès ! 💾");
 
+      setShowSaveModal(false);
       setIsEditingEdito(false);
       setEditingBlockId(null);
       setEditingImageTarget(null);
@@ -397,7 +444,7 @@ const handleSearchPhotos = async () => {
             <FontAwesomeIcon icon={faEye} />
           </button>
 
-          <button className="v2-btn-icon save-btn" onClick={handleSave} title="Enregistrer la newsletter (Sauvegarde BDD)">
+          <button className="v2-btn-icon save-btn" onClick={handleOpenSaveModal} title="Enregistrer la newsletter (Sauvegarde BDD)">
             <FontAwesomeIcon icon={faSave} />
           </button>
 
@@ -741,6 +788,29 @@ const handleSearchPhotos = async () => {
             <FontAwesomeIcon icon={faPalette} /> Outils de Style
           </div>
 
+          <button 
+            onClick={handleViewPDF}
+            style={{ 
+              padding: '12px 20px', 
+              borderRadius: '8px', 
+              border: '1px solid #007a5e', 
+              background: '#e6f2ef', 
+              color: '#007a5e', 
+              fontWeight: 'bold', 
+              fontSize: '1rem', 
+              cursor: 'pointer', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              gap: '10px',
+              width: '100%',
+              marginBottom: '15px'
+            }}
+            title="Vérifier la mise en page, les sauts de page et la structure graphique"
+          >
+            👁️ Visionner le PDF (Contrôle Qualité)
+          </button>
+
           <div className="tool-group">
             <label>Mise en forme rapide</label>
             <div className="rich-text-tools">
@@ -790,7 +860,7 @@ const handleSearchPhotos = async () => {
         </div>
       )}
 
-      {/* MODALE SOURCE MEDIA (PC OU INTERNET) */}
+      {/* MODALE SOURCE MEDIA */}
       {showSourceImageModal && (
         <div className="gemini-modal-overlay">
           <div className="gemini-modal" style={{ maxWidth: '450px', textAlign: 'center' }}>
@@ -909,7 +979,7 @@ const handleSearchPhotos = async () => {
         </div>
       )}
 
-      {/* MODALE RECHERCHE PIXABAY (PHOTOS & VIDÉOS) */}
+      {/* MODALE RECHERCHE PIXABAY */}
       {showSearchImageModal && (
         <div className="gemini-modal-overlay">
           <div className="gemini-modal" style={{ maxWidth: '700px' }}>
@@ -1050,6 +1120,53 @@ const handleSearchPhotos = async () => {
           </div>
         </div>
       )}
+
+      {/* MODALE DE CONFIRMATION DE SAUVEGARDE */}
+      {showSaveModal && (
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 99999, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <div className="modal-content" style={{ maxWidth: '480px', padding: '24px', background: '#fff', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,0.2)' }}>
+            <h3 style={{ marginTop: 0, marginBottom: '16px' }}>💾 Enregistrer la Newsletter</h3>
+            
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '8px' }}>
+                Nom du fichier / Titre de la newsletter :
+              </label>
+              <input
+                type="text"
+                className="admin-input"
+                value={newsletterTitle}
+                onChange={(e) => setNewsletterTitle(e.target.value)}
+                placeholder="ex: Newsletter#4-Octobre_2026"
+                style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #ccc' }}
+              />
+            </div>
+
+            {id && (
+              <div style={{ backgroundColor: '#fff3cd', color: '#856404', padding: '12px', borderRadius: '6px', marginBottom: '16px', fontSize: '14px' }}>
+                ⚠️ Cette newsletter existe déjà. En validant, vous allez <strong>écraser</strong> la version précédente.
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '20px' }}>
+              <button 
+                className="v2-btn-secondary" 
+                onClick={() => setShowSaveModal(false)}
+                style={{ padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', background: '#6c757d', color: '#fff', border: 'none' }}
+              >
+                Annuler
+              </button>
+              <button 
+                className="v2-btn-primary" 
+                onClick={confirmSave}
+                style={{ backgroundColor: id ? '#d9534f' : '#28a745', color: '#fff', border: 'none', padding: '10px 16px', borderRadius: '6px', cursor: 'pointer' }}
+              >
+                {id ? "Écraser & Enregistrer" : "Enregistrer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };
