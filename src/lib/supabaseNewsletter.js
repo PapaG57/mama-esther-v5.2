@@ -1,1 +1,35 @@
-import { supabase } from \'./supabaseClient\';\n\nexport const subscribeToNewsletter = async (email) => {\n  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {\n    return { success: false, message: \"Veuillez fournir une adresse email valide.\" };\n  }\n\n  try {\n    // Vérifier si l\'email existe déjà\n    const { data: existingSubscriber, error: selectError } = await supabase\n      .from(\'subscribers\')\n      .select(\'email\')\n      .eq(\'email\', email)\n      .single();\n\n    if (existingSubscriber) {\n      return { success: false, message: \"Vous êtes déjà inscrit à notre newsletter.\" };\n    }\n\n    // Insérer le nouvel abonné\n    const { data, error } = await supabase\n      .from(\'subscribers\')\n      .insert([{\n        email: email,\n        status: \'active\',\n        created_at: new Date().toISOString()\n      }]);\n\n    if (error) {\n      console.error(\"Erreur Supabase lors de l\'inscription :\", error);\n      throw new Error(error.message);\n    }\n\n    return { success: true, message: \"Merci ! Votre inscription est confirmée.\", data };\n\n  } catch (err) {\n    console.error(\"Erreur dans subscribeToNewsletter :\", err);\n    return { success: false, message: err.message || \"Une erreur inattendue est survenue lors de l\'inscription.\" };\n  }\n};\n
+import { supabase } from "./supabaseClient";
+
+export const subscribeToNewsletter = async (email) => {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { success: false, message: "Veuillez fournir une adresse email valide." };
+  }
+
+  try {
+    // Vérifier si l'email existe déjà
+    const { data: existingSubscriber, error: selectError } = await supabase.from("subscribers").select("email").eq("email", email).single();
+
+    if (existingSubscriber) {
+      return { success: false, message: "Vous êtes déjà inscrit à notre newsletter." };
+    }
+
+    // Insérer le nouvel abonné
+    const { data, error } = await supabase.from("subscribers").insert([
+      {
+        email: email,
+        status: "active",
+        created_at: new Date().toISOString(),
+      },
+    ]);
+
+    if (error) {
+      console.error("Erreur Supabase lors de l'inscription :", error);
+      throw new Error(error.message);
+    }
+
+    return { success: true, message: "Merci ! Votre inscription est confirmée.", data };
+  } catch (err) {
+    console.error("Erreur dans subscribeToNewsletter :", err);
+    return { success: false, message: err.message || "Une erreur inattendue est survenue lors de l'inscription." };
+  }
+};
