@@ -1,4 +1,5 @@
 import apiClient from "./client";
+import { subscribeToNewsletter, unsubscribeNewsletter } from "../lib/supabaseNewsletter";
 
 export const adminService = {
   login: (credentials) => apiClient.post("/admin/login", credentials),
@@ -17,8 +18,8 @@ export const donationService = {
 };
 
 export const newsletterService = {
-  subscribe: (email) => apiClient.post("/subscribe", { email }),
-  unsubscribe: (email) => apiClient.post("/unsubscribe", { email }),
+  subscribe: (data) => subscribeToNewsletter(typeof data === "object" ? data.email : data),
+  unsubscribe: (email, { reason = "", comment = "" } = {}) => unsubscribeNewsletter(email, { reason, comment }),
 
   // Nouveaux services dynamiques
   getAll: () => apiClient.get("/newsletters"),

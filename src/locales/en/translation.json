@@ -301,11 +301,20 @@
     "emailLabel": "Enter your email address:",
     "placeholder": "e.g. firstname.lastname@example.com",
     "buttonYes": "Yes, I unsubscribe",
-    "buttonStay": "Stay on the site",
+    "buttonStay": "Oops, keep me subscribed",
     "alertEmail": "📭 Please enter your email.",
     "alertError": "⚠️ An error occurred during unsubscription.",
     "alertFail": "🚫 Request failed.",
     "successModal": "Your unsubscription has been successfully recorded!",
+    "feedbackTitle": "Could you tell us more?",
+    "reasons": {
+      "tooManyEmails": "I receive too many emails",
+      "irrelevantContent": "The content isn't relevant to me",
+      "dontRememberSigningUp": "I don't remember signing up",
+      "other": "Other"
+    },
+    "commentLabel": "Comment (optional)",
+    "commentPlaceholder": "Tell us more if you’d like…",
     "backHome": "Back to home"
   },
   "error404": {
@@ -593,8 +602,6 @@
       "supportText": "You can make a one-time donation or become a sponsor of a child for long-term support.",
       "secureTitle": "Secure Payment",
       "secureText": "Your data is protected via HelloAsso, the leading platform in the associative sector.",
-      "taxTitle": "Tax Deduction",
-      "taxText": "Benefit from a tax reduction of 66% of the amount of your donation.",
       "makeDonation": "Make a donation now",
       "donateViaHelloAsso": "Donate via HelloAsso",
       "formInstruction": "Choose your means of support:",

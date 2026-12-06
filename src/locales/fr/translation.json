@@ -305,11 +305,20 @@
     "emailLabel": "Entrez votre adresse email :",
     "placeholder": "ex. prenom.nom@exemple.com",
     "buttonYes": "Oui, je me désinscris",
-    "buttonStay": "Rester sur le site",
+    "buttonStay": "Je me suis trompé",
     "alertEmail": "📭 Veuillez entrer votre email.",
     "alertError": "⚠️ Une erreur est survenue lors de la désinscription.",
     "alertFail": "🚫 Échec de la requête.",
     "successModal": "Votre désinscription a bien été enregistrée !",
+    "feedbackTitle": "Pouvez-vous nous en dire plus ?",
+    "reasons": {
+      "tooManyEmails": "Je reçois trop d’emails",
+      "irrelevantContent": "Le contenu ne me concerne pas",
+      "dontRememberSigningUp": "Je ne me rappelle pas m’être inscrit(e)",
+      "other": "Autre"
+    },
+    "commentLabel": "Commentaire (facultatif)",
+    "commentPlaceholder": "Dites-nous en plus si vous le souhaitez…",
     "backHome": "Retour à l’accueil"
   },
   "error404": {
@@ -602,8 +611,6 @@
       "supportText": "Vous pouvez faire un don ponctuel ou devenir parrain d'un enfant pour un soutien sur le long terme.",
       "secureTitle": "Paiement Sécurisé",
       "secureText": "Vos données sont protégées via HelloAsso, plateforme leader du secteur associatif.",
-      "taxTitle": "Déduction Fiscale",
-      "taxText": "Bénéficiez d'une réduction d'impôt de 66% du montant de votre don.",
       "makeDonation": "Faire un don maintenant",
       "donateViaHelloAsso": "Donner via HelloAsso",
       "formInstruction": "Choisissez votre moyen de soutien :",

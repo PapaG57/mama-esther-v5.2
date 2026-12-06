@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import "../styles/UnsubscribeV2.css";
 import { useTranslation } from "react-i18next";
 import { newsletterService } from "../api/services";
@@ -9,19 +9,22 @@ import Navbar from "../components/Navbar";
 const Unsubscribe = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [searchParams] = useSearchParams();
+  const [email, setEmail] = useState(() => searchParams.get("email") || "");
+  const [reason, setReason] = useState("");
+  const [comment, setComment] = useState("");
   const [isUnsubscribed, setIsUnsubscribed] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleUnsubscribe = async () => {
-    if (!email) {
+    if (!email.trim()) {
       toast.warning(t("unsubscribe.alertEmail"));
       return;
     }
 
     setLoading(true);
     try {
-      await newsletterService.unsubscribe(email);
+      await newsletterService.unsubscribe(email.trim(), { reason, comment });
       setIsUnsubscribed(true);
       toast.success(t("unsubscribe.successMessage"));
     } catch (error) {
@@ -78,6 +81,40 @@ const Unsubscribe = () => {
                     required
                     className="unsubscribe-v2-input"
                   />
+
+                  <fieldset className="unsubscribe-v2-feedback">
+                    <legend className="unsubscribe-v2-label">{t("unsubscribe.feedbackTitle")}</legend>
+                    <div className="unsubscribe-v2-reasons">
+                      {[
+                        "tooManyEmails",
+                        "irrelevantContent",
+                        "dontRememberSigningUp",
+                        "other",
+                      ].map((reasonKey) => (
+                        <label className="unsubscribe-v2-reason" key={reasonKey}>
+                          <input
+                            type="radio"
+                            name="unsubscribe-reason"
+                            value={reasonKey}
+                            checked={reason === reasonKey}
+                            onChange={(event) => setReason(event.target.value)}
+                          />
+                          <span>{t(`unsubscribe.reasons.${reasonKey}`)}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <label htmlFor="unsubscribe-comment" className="unsubscribe-v2-label">
+                      {t("unsubscribe.commentLabel")}
+                    </label>
+                    <textarea
+                      id="unsubscribe-comment"
+                      value={comment}
+                      onChange={(event) => setComment(event.target.value)}
+                      placeholder={t("unsubscribe.commentPlaceholder")}
+                      rows={4}
+                      className="unsubscribe-v2-textarea"
+                    />
+                  </fieldset>
 
                   <div className="unsubscribe-v2-btns">
                     <button onClick={handleUnsubscribe} className="v2-btn v2-btn-red" disabled={loading}>
