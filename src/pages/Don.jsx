@@ -77,13 +77,6 @@ const DonV2 = () => {
                     <p>{t("v2.don.secureText")}</p>
                   </div>
                 </div>
-                <div className="trust-card">
-                  <div className="trust-icon">📄</div>
-                  <div className="trust-text">
-                    <h4>{t("v2.don.taxTitle")}</h4>
-                    <p>{t("v2.don.taxText")}</p>
-                  </div>
-                </div>
               </div>
             </div>
 
