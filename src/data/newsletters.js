@@ -299,5 +299,14 @@ export const newsletters = [
         }
       ]
     }
+  },
+  {
+    id: 4,
+    titleKey: "newsletters.list.news4.title",
+    date: "2026-11-01",
+    displayDate: { fr: "novembre 2026", en: "November 2026" },
+    headerTitle: "NEWSLETTER #4 - NOVEMBRE 2026",
+    pdfPath: "/assets/newsletter-pdf/pdf/news4.pdf",
+    coverImage: "/assets/covers/banner-news.webp"
   }
 ];

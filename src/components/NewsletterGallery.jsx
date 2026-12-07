@@ -29,13 +29,41 @@ function NewsletterGallery() {
             newsletterNumber: nl.id,
             title: { fr: t(nl.titleKey, {lng:'fr'}), en: t(nl.titleKey, {lng:'en'}) }
           }));
+        } else {
+          const manualNewsletter = staticNewsletters.find((item) => item.id === 4);
+          if (manualNewsletter) {
+            const apiNewsletter = newsData.find((item) => Number(item.newsletterNumber) === 4);
+            if (apiNewsletter) {
+              newsData = newsData.map((item) => Number(item.newsletterNumber) === 4
+                ? {
+                    ...item,
+                    pdfPath: manualNewsletter.pdfPath,
+                    date: manualNewsletter.date,
+                    displayDate: manualNewsletter.displayDate,
+                    coverImage: manualNewsletter.coverImage
+                  }
+                : item);
+            } else {
+              newsData = [
+                ...newsData,
+                {
+                  ...manualNewsletter,
+                  newsletterNumber: manualNewsletter.id,
+                  title: {
+                    fr: t(manualNewsletter.titleKey, { lng: 'fr' }),
+                    en: t(manualNewsletter.titleKey, { lng: 'en' })
+                  }
+                }
+              ];
+            }
+          }
         }
 
         if (newsData && newsData.length > 0) {
           newsData.sort((a, b) => new Date(b.date) - new Date(a.date));
           const listWithSeparator = [...newsData, separator];
           setNewsletters(listWithSeparator);
-          setScrollIndex(listWithSeparator.length); 
+          setScrollIndex(listWithSeparator.length);
         }
       } catch (err) {
         console.error("Error loading newsletters:", err);
@@ -132,7 +160,8 @@ function NewsletterGallery() {
 
                     <div className="v2-mag-footer">
                       <div className="v2-mag-date" style={{textTransform: 'capitalize'}}>
-                        {new Date(item.date).toLocaleDateString(i18n.language, { month: 'long', year: 'numeric' })}
+                        {item.displayDate?.[i18n.language.split('-')[0]] ||
+                          new Date(item.date).toLocaleDateString(i18n.language, { month: 'long', year: 'numeric' })}
                       </div>
                     </div>
                     <div className="v2-mag-number">#{item.newsletterNumber}</div>

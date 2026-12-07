@@ -46,8 +46,7 @@ export const unsubscribeNewsletter = async (email, { reason = "", comment = "" }
         comment: comment,
         unsubscribed_at: new Date().toISOString(),
       })
-      .eq("email", email)
-      .select();
+      .eq("email", email);
 
     if (error) {
       console.error("Erreur Supabase lors de la désinscription :", error);
