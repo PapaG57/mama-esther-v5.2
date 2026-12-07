@@ -16,6 +16,7 @@ dist-ssr
 # Fichiers d'environnement & secrets
 .env
 .env*
+!backend-newsletter/.env.example
 *.sql
 
 # Outils IA & assistants locaux

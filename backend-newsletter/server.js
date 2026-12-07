@@ -14,6 +14,7 @@ import donationRoutes from "./routes/Donations.js";
 import helloassoRoutes from "./routes/helloasso.js";
 import adminRoutes from "./routes/admin.js";
 import newsletterRoutes from "./routes/newsletters.js";
+import newsletterRelayRouter from "./routes/newsletterRelay.js";
 import { sendErrorAlertEmail } from "./utils/send-email.js";
 import multer from "multer";
 import path from "path";
@@ -107,6 +108,7 @@ app.use("/api/donations", donationRoutes);
 app.use("/api/helloasso", helloassoRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/newsletters", newsletterRoutes);
+app.use("/api/newsletter-relay", newsletterRelayRouter);
 
 app.get("/", (req, res) => {
   res.send("🟢 Serveur opérationnel (PostgreSQL) !");
