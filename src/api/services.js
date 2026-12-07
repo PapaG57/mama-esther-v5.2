@@ -18,8 +18,29 @@ export const donationService = {
 };
 
 export const newsletterService = {
-  subscribe: (data) => subscribeToNewsletter(typeof data === "object" ? data.email : data),
-  unsubscribe: (email, { reason = "", comment = "" } = {}) => unsubscribeNewsletter(email, { reason, comment }),
+  subscribe: async (data) => {
+    const email = typeof data === "object" ? data.email : data;
+    const result = await subscribeToNewsletter(email);
+
+    if (result.success === true) {
+      apiClient.post("/newsletter-relay/subscribe", { email }).catch((error) => {
+        console.warn("Échec de la notification du relais newsletter (subscribe) :", error);
+      });
+    }
+
+    return result;
+  },
+  unsubscribe: async (email, { reason = "", comment = "" } = {}) => {
+    const result = await unsubscribeNewsletter(email, { reason, comment });
+
+    if (result.success === true) {
+      apiClient.post("/newsletter-relay/unsubscribe", { email, reason, comment }).catch((error) => {
+        console.warn("Échec de la notification du relais newsletter (unsubscribe) :", error);
+      });
+    }
+
+    return result;
+  },
 
   // Nouveaux services dynamiques
   getAll: () => apiClient.get("/newsletters"),
