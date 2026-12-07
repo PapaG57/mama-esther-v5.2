@@ -19,7 +19,7 @@ const ActualityPageV2 = () => {
   const newsPerPage = 3;
 
   const news = [
-    // PAGE 3 (Les plus récentes)
+    // PAGE 3
     {
       id: 9,
       slug: "conception-porche-terrasses",
