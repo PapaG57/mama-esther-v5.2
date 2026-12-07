@@ -1,4 +1,4 @@
-# Logs
+# Logs & debug
 logs
 *.log
 npm-debug.log*
@@ -6,17 +6,26 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-AGY.md
-CONTINUE.md
-DEEPSEEK.md
-GEMINI.md
 
+# Build & dépendances
 node_modules
 dist
 dist-ssr
 *.local
 
-# Editor directories and files
+# Fichiers d'environnement & secrets
+.env
+.env*
+*.sql
+
+# Outils IA & assistants locaux
+.aider*
+AGY.md
+CONTINUE.md
+DEEPSEEK.md
+GEMINI.md
+
+# Éditeur & système
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -28,13 +37,11 @@ dist-ssr
 *.sw?
 *.ps1
 
-# Environment files
-.env
-.env*
-.aider*
-
-# Exports PDF et images dynamiques de la newsletter
-public/assets/newsletter-pdf/
+# Exports PDF et uploads dynamiques
+public/assets/newsletter-pdf/*
+!public/assets/newsletter-pdf/pdf/
+public/assets/newsletter-pdf/pdf/*
+!public/assets/newsletter-pdf/pdf/news4.pdf
 public/assets/uploads/
 src/assets/uploads/
 uploads/

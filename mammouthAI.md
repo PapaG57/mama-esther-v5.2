@@ -10,4 +10,12 @@
 ## Journal de travail
 
 ### Session du 11/09/2026
+
 - Création de ce fichier (`mammouthAI.md`, initialement créé en `.dm` puis renommé) contenant les règles d'interaction et le journal de travail.
+
+### Session du 05/12/2026
+
+- Amélioration de la désinscription : préremplissage email, formulaire de feedback, envoi reason/comment, traductions FR/EN et libellés des boutons.
+- Retrait de la carte « Déduction Fiscale » de la page de don et de ses traductions dédiées.
+- Intégration manuelle du PDF newsletter #4 dans la galerie (copie dédiée, métadonnées novembre 2026, boutons galerie, exception `.gitignore`) sans remplacer les fichiers existants.
+- Suppression de la carte générique #4 de la page Actualités ; proposition d’un article éditorial conservée en attente de validation.
