@@ -122,15 +122,16 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Erreur interne du serveur" });
 });
 
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  logger.info(`🚀 Serveur en route sur http://localhost:${PORT}`);
+});
+
 logger.info("🧪 Tentative de connexion à PostgreSQL...");
 sequelize
-  .sync({ alter: true }) // Synchronise les modèles avec la base
+  .sync({ alter: true }) // Synchronise les modèles avec la base en arrière-plan
   .then(() => {
     logger.info("✅ Connexion PostgreSQL OK & Tables synchronisées");
-    const PORT = process.env.PORT || 5000;
-    app.listen(PORT, () => {
-      logger.info(`🚀 Serveur en route sur http://localhost:${PORT}`);
-    });
   })
   .catch((err) => {
     logger.error("❌ Erreur connexion PostgreSQL :", err);
