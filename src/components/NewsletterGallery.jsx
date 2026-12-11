@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "../styles/components/NewsletterGalerry.css";
 import { useTranslation } from "react-i18next";
 import { newsletterService } from "../api/services";
@@ -14,6 +14,49 @@ function NewsletterGallery() {
   const [loading, setLoading] = useState(true);
   const [newsletters, setNewsletters] = useState([]);
   const [scrollIndex, setScrollIndex] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [targetItemWidth, setTargetItemWidth] = useState(() =>
+    typeof window === "undefined" || window.innerWidth > 768 ? 240 : 200
+  );
+  const galleryWindowRef = useRef(null);
+  const itemWidth = containerWidth > 0
+    ? Math.min(containerWidth, Math.max(140, Math.min(targetItemWidth, containerWidth)))
+    : targetItemWidth;
+
+  useEffect(() => {
+    const galleryWindow = galleryWindowRef.current;
+    if (!galleryWindow) return undefined;
+
+    const updateTargetItemWidth = () => {
+      setTargetItemWidth(window.innerWidth <= 768 ? 200 : 240);
+    };
+    const updateContainerWidth = () => {
+      setContainerWidth(galleryWindow.getBoundingClientRect().width);
+    };
+    const updateViewport = () => {
+      updateTargetItemWidth();
+      updateContainerWidth();
+    };
+
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    window.addEventListener("orientationchange", updateViewport);
+
+    if (typeof ResizeObserver !== "undefined") {
+      const resizeObserver = new ResizeObserver(updateContainerWidth);
+      resizeObserver.observe(galleryWindow);
+      return () => {
+        resizeObserver.disconnect();
+        window.removeEventListener("resize", updateViewport);
+        window.removeEventListener("orientationchange", updateViewport);
+      };
+    }
+
+    return () => {
+      window.removeEventListener("resize", updateViewport);
+      window.removeEventListener("orientationchange", updateViewport);
+    };
+  }, []);
 
   const separator = { isSeparator: true, img: "/assets/actualities/cameroun-village.webp" };
 
@@ -111,12 +154,15 @@ function NewsletterGallery() {
     }
   }, [scrollIndex, newsletters.length]);
 
-  const itemWidth = window.innerWidth <= 768 ? 200 : 240;
   const gap = 30;
 
   return (
     <div className="v2-newsletter-gallery-wrapper v2-newsletter-right-side">
-        <div className="v2-newsletter-grid-wrapper">
+        <div
+          ref={galleryWindowRef}
+          className="v2-newsletter-grid-wrapper"
+          style={{ "--newsletter-card-width": `${itemWidth}px` }}
+        >
           <div 
             className="v2-newsletter-track"
             style={{ 
@@ -127,7 +173,7 @@ function NewsletterGallery() {
             }}
           >
             {loading ? (
-              <div style={{width: '240px', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><HandSpinner size="40px" /></div>
+              <div style={{width: `${itemWidth}px`, flex: `0 0 ${itemWidth}px`, display: 'flex', alignItems: 'center', justifyContent: 'center'}}><HandSpinner size="40px" /></div>
             ) : displayItems.map((item, i) => (
               item.isSeparator ? (
                 <div className="v2-magazine-separator" key={i}>

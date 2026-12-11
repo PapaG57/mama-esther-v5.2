@@ -11,13 +11,21 @@
   align-items: center;
 }
 
-/* COLONNE DROITE */
+/* COLONNE DROITE ET FENÊTRE DU CARROUSEL */
 .v2-newsletter-right-side {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow: hidden; /* INDISPENSABLE : bloque le débordement à droite de l'écran */
+}
+
+.v2-newsletter-grid-wrapper {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px 0 40px;
+  --newsletter-card-width: 240px;
 }
 
 .v2-mag-nav-controls {
@@ -25,11 +33,6 @@
   justify-content: center; /* Centré horizontalement */
   gap: 20px;
   margin-top: 30px; /* Espace raisonnable avec le carrousel */
-}
-
-.v2-newsletter-grid-wrapper {
-  width: 100%;
-  padding: 10px 0 40px;
 }
 
 .v2-newsletter-track {
@@ -40,14 +43,16 @@
 }
 
 .v2-magazine-item {
-  flex: 0 0 240px;
+  flex: 0 0 var(--newsletter-card-width, 240px);
+  min-width: 0;
   perspective: 1000px;
   text-decoration: none !important;
 }
 
 .v2-magazine-cover {
-  width: 240px;
-  height: 340px;
+  width: 100%;
+  min-height: 380px;
+  height: auto;
   background-color: #007a5e;
   background-image: linear-gradient(135deg, #007a5e 0%, #005a46 100%);
   border-radius: 4px 15px 15px 4px;
@@ -58,13 +63,19 @@
   color: white !important;
   box-shadow: 15px 20px 40px rgba(0,0,0,0.1);
   transition: all 0.5s ease;
-  overflow: hidden;
+  overflow: visible;
   border-left: 10px solid rgba(0,0,0,0.2);
 }
 
+.v2-mag-header,
+.v2-mag-footer {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
 .v2-magazine-separator {
-  flex: 0 0 240px;
-  height: 340px;
+  flex: 0 0 var(--newsletter-card-width, 240px);
+  height: 380px;
   border-radius: 15px;
   overflow: hidden;
   box-shadow: var(--shadow-soft);
@@ -84,9 +95,6 @@
   box-shadow: 25px 30px 60px rgba(0,0,0,0.2);
 }
 
-.v2-mag-title { font-size: 1.5rem; font-weight: 900; margin-top: 5px; color: white; }
-.v2-mag-date { font-size: 0.9rem; font-weight: 800; background: #fcd116; color: #1a1a1a; padding: 6px 15px; border-radius: 4px; }
-.v2-mag-number { font-size: 4rem; font-weight: 900; opacity: 0.15; position: absolute; bottom: 5px; right: 15px; color: white; }
 
 /* BOUTONS NAV */
 .v2-mag-nav-btn {
@@ -122,10 +130,16 @@
 
 @media (max-width: 768px) {
   .v2-newsletter { padding: 80px 0; }
-  .v2-magazine-item, .v2-magazine-separator { flex: 0 0 200px; height: 280px; }
-  .v2-magazine-cover { width: 200px; height: 280px; padding: 20px; border-left-width: 6px; }
-  .v2-mag-title { font-size: 1.2rem; }
-  .v2-mag-number { font-size: 3rem; }
+  .v2-newsletter-grid-wrapper {
+    --newsletter-card-width: 200px;
+    width: 100%;
+    max-width: var(--newsletter-card-width);
+    margin-inline: auto;
+  }
+  .v2-magazine-item:hover .v2-magazine-cover { transform: none; }
+  .v2-magazine-item, .v2-magazine-separator { flex-basis: var(--newsletter-card-width, 200px); }
+  .v2-magazine-cover { min-height: 360px; padding: 20px; border-left-width: 6px; }
+  .v2-magazine-separator { height: 360px; }
   
   /* Ajustement de l'alignement pour le défilement mobile */
   .v2-newsletter-grid-wrapper { padding-bottom: 20px; }
