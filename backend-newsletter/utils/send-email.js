@@ -7,13 +7,12 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "florent.gerard@mamaesther.org";
 
-// Adapte ce chemin si tes images sont dans un autre dossier sur mamaesther.org
-const ASSETS_BASE_URL = "https://www.mamaesther.org/assets/email";
+const SITE_ASSETS_BASE_URL = "https://www.mamaesther.org/assets";
 
 const EMAIL_ASSETS = {
-  banniere: `${ASSETS_BASE_URL}/banniere.png`,
-  photoMama: `${ASSETS_BASE_URL}/photoMama.jpg`,
-  logoMama: `${ASSETS_BASE_URL}/logoMama.png`,
+  banniere: `${SITE_ASSETS_BASE_URL}/covers/banner-news.webp`,
+  photoMama: `${SITE_ASSETS_BASE_URL}/mentions/president-mama.webp`,
+  logoMama: `${SITE_ASSETS_BASE_URL}/mentions/logo-mama.png`,
 };
 
 const escapeHtml = (value = "") =>
@@ -52,7 +51,7 @@ async function sendConfirmationEmail(email) {
           <p>Thank you for signing up to our newsletter!</p>
           ${renderImage({
             src: EMAIL_ASSETS.photoMama,
-            alt: "Mama Esther",
+            alt: "Présidente Mama Esther",
             width: 150,
             style: "width:150px; margin:30px auto; border-radius:50%;",
           })}
@@ -176,7 +175,7 @@ async function sendDonConfirmationEmail(email, amount) {
               width: 80,
               style: "width:80px; margin:0 auto 10px auto;",
             })}
-            <p style="font-size:0.85rem; color:#555;">Association Mama Esther – Ensemble pour le bien 💚</p>
+            <p style="font-size:0.85rem; color:#555;">Association Mama Esther – Ensemble pour le bien / Together for good 💚</p>
           </div>
         </div>
       `,
