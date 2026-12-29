@@ -218,6 +218,20 @@
 }
 .v2-anonymous-summary-financials strong { text-align: right; }
 .v2-anonymous-summary-net { margin: 16px 0; }
+.v2-anonymous-donations h4 {
+  margin: 18px 0 8px;
+  font-size: 1rem;
+}
+.v2-anonymous-donations-empty {
+  margin: 8px 0 20px;
+  color: #52665e;
+  font-size: 0.92rem;
+}
+.v2-anonymous-donations .v2-anonymous-summary-list {
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
 .v2-anonymous-summary-list {
   margin: 16px 0 22px;
   padding: 0;

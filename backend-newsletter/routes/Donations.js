@@ -189,8 +189,9 @@ router.get("/summary", async (req, res) => {
   try {
     const { startOfYear, endOfYear } = getParisYearBounds(year);
     const donations = await Donation.findAll({
-      attributes: ["date", "montant", "montantBrut", "contributionPlateforme", "frais", "montantNet"],
+      attributes: ["id", "date", "montant", "montantBrut", "contributionPlateforme", "frais", "montantNet", "source"],
       where: { date: { [Op.between]: [startOfYear, endOfYear] } },
+      order: [["date", "DESC"]],
       raw: true,
     });
     let totalCents = 0;
@@ -212,7 +213,7 @@ router.get("/summary", async (req, res) => {
       const contributionCents = Math.round((Number(contributionPlateforme) || 0) * 100);
       const feeCents = Math.round((Number(frais) || 0) * 100);
       const netCents = montantNet === null || montantNet === undefined
-        ? Math.max(0, grossCents - contributionCents - feeCents)
+        ? Math.round((Number(montant) || 0) * 100)
         : Math.round(Number(montantNet) * 100);
       const parisParts = getParisDateParts(new Date(date));
       grossTotalCents += grossCents;
@@ -239,6 +240,12 @@ router.get("/summary", async (req, res) => {
       donorsCount: donations.length,
       donsParMois: MONTH_NAMES.map((month, index) => ({ month, total: roundMoney(monthlyTotalsCents[index]) })),
       tranches,
+      donations: donations.slice(0, 10).map(({ id, montant, date, source }) => ({
+        id,
+        montant: Number(montant) || 0,
+        date,
+        source: source || null,
+      })),
     });
   } catch (error) {
     console.error("Erreur summary :", error);
