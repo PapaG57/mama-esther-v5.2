@@ -1,6 +1,5 @@
 import express from "express";
-import { QueryTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { Op } from "sequelize";
 import Donation from "../models/Donation.js";
 import { sendDonConfirmationEmail, sendAdminNotificationEmail } from "../utils/send-email.js";
 
@@ -78,50 +77,86 @@ router.get("/count", async (req, res) => {
   }
 });
 
-const getParisCurrentYear = () => Number(
-  new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()),
-);
+const PARIS_TIME_ZONE = "Europe/Paris";
+const MONTH_NAMES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"];
+
+const getParisDateParts = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: PARIS_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter(({ type }) => type !== "literal").map(({ type, value }) => [type, Number(value)]));
+};
+
+const parisWallTimeToUtc = (year, month, day, hour = 0, minute = 0, second = 0, millisecond = 0) => {
+  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  let result = desiredUtc;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const paris = getParisDateParts(new Date(result));
+    const representedUtc = Date.UTC(paris.year, paris.month - 1, paris.day, paris.hour, paris.minute, paris.second);
+    result += desiredUtc - representedUtc;
+  }
+  return new Date(result + millisecond);
+};
+
+const getParisCurrentYear = () => getParisDateParts().year;
+const getParisYearBounds = (year) => ({
+  startOfYear: parisWallTimeToUtc(year, 1, 1),
+  endOfYear: parisWallTimeToUtc(year, 12, 31, 23, 59, 59, 999),
+});
 
 const getRequestedYear = (req, res) => {
-  const year = req.query.year === undefined ? getParisCurrentYear() : Number(req.query.year);
-  if (!Number.isInteger(year) || year < 1900 || year > 9999) {
-    res.status(400).json({ error: "L'année demandée est invalide." });
+  const rawYear = req.query.year;
+  const year = rawYear === undefined ? getParisCurrentYear() : Number(rawYear);
+  if ((typeof rawYear === "string" && !/^\d{4}$/.test(rawYear))
+      || !Number.isInteger(year) || year < 1900 || year > 9999) {
+    res.status(400).json({ error: "L'année demandée doit être au format YYYY." });
     return null;
   }
   return year;
 };
 
-// Les routes annuelles lisent exclusivement les agrégats anonymes créés par la migration.
+const getDonationAggregate = async (year) => {
+  const { startOfYear, endOfYear } = getParisYearBounds(year);
+  const where = { date: { [Op.between]: [startOfYear, endOfYear] } };
+  const [total, donationsCount] = await Promise.all([
+    Donation.sum("montant", { where }),
+    Donation.count({ where }),
+  ]);
+  return { total: Number(total) || 0, donationsCount };
+};
+
+// Années présentes dans donations + l'année courante déterminée en Europe/Paris.
 router.get("/years", async (_req, res) => {
   try {
-    const years = await sequelize.query(
-      "SELECT DISTINCT year FROM public.donation_yearly_archives ORDER BY year DESC",
-      { type: QueryTypes.SELECT },
-    );
-    const availableYears = [...new Set([getParisCurrentYear(), ...years.map(({ year }) => Number(year))])]
-      .sort((a, b) => b - a);
-    return res.status(200).json({ years: availableYears });
+    const rows = await Donation.findAll({
+      attributes: ["date"],
+      where: { date: { [Op.ne]: null } },
+      raw: true,
+    });
+    const years = new Set([getParisCurrentYear()]);
+    rows.forEach(({ date }) => years.add(getParisDateParts(new Date(date)).year));
+    return res.status(200).json({ years: [...years].sort((a, b) => b - a) });
   } catch (error) {
     console.error("Erreur years :", error);
     return res.status(500).json({ error: error.message });
   }
 });
 
-// Total d'une année civile définie en Europe/Paris, plus le nombre anonyme de dons.
+// Total de l'année civile Paris sélectionnée (par défaut l'année courante Paris).
 router.get("/annee", async (req, res) => {
   const year = getRequestedYear(req, res);
   if (year === null) return;
 
   try {
-    const [summary] = await sequelize.query(
-      `SELECT COALESCE(SUM(total_amount), 0)::numeric AS total,
-              COALESCE(SUM(donation_count), 0)::bigint AS "donationCount"
-       FROM public.donation_yearly_archives WHERE year = :year`,
-      { replacements: { year }, type: QueryTypes.SELECT },
-    );
-    const total = Number(summary.total) || 0;
-    const donationCount = Number(summary.donationCount) || 0;
-    return res.status(200).json({ year, total, totalAnnee: total, donationCount });
+    const { total, donationsCount } = await getDonationAggregate(year);
+    return res.status(200).json({ total, totalAnnee: total, year, donationsCount });
   } catch (error) {
     console.error("Erreur annee :", error);
     return res.status(500).json({ error: error.message });
@@ -129,48 +164,76 @@ router.get("/annee", async (req, res) => {
 });
 
 // Série complète des 12 mois de l'année choisie, sans information nominative.
-router.get("/mois", async (req, res) => {
-  const year = getRequestedYear(req, res);
-  if (year === null) return;
-
+router.get("/mois", async (_req, res) => {
   try {
-    const rows = await sequelize.query(
-      `SELECT month, total_amount AS total
-       FROM public.donation_yearly_archives WHERE year = :year ORDER BY month`,
-      { replacements: { year }, type: QueryTypes.SELECT },
-    );
-    const byMonth = new Map(rows.map(({ month, total }) => [Number(month), Number(total)]));
-    const donsParMois = Array.from({ length: 12 }, (_, index) => ({
-      month: index + 1,
-      total: byMonth.get(index + 1) || 0,
-    }));
-    const now = new Date();
-    const parisParts = new Intl.DateTimeFormat("en", {
-      timeZone: "Europe/Paris", year: "numeric", month: "numeric",
-    }).formatToParts(now);
-    const parisYear = Number(parisParts.find(({ type }) => type === "year").value);
-    const parisMonth = Number(parisParts.find(({ type }) => type === "month").value);
-    const totalMois = year === parisYear ? donsParMois[parisMonth - 1].total : 0;
-    return res.status(200).json({ year, total: totalMois, totalMois, donsParMois });
+    const parisParts = getParisDateParts();
+    const startOfMonth = parisWallTimeToUtc(parisParts.year, parisParts.month, 1);
+    const nextMonth = parisParts.month === 12
+      ? parisWallTimeToUtc(parisParts.year + 1, 1, 1)
+      : parisWallTimeToUtc(parisParts.year, parisParts.month + 1, 1);
+    const totalMois = Number(await Donation.sum("montant", {
+      where: { date: { [Op.gte]: startOfMonth, [Op.lt]: nextMonth } },
+    })) || 0;
+    return res.status(200).json({ total: totalMois, totalMois });
   } catch (error) {
     console.error("Erreur mois :", error);
     return res.status(500).json({ error: error.message });
   }
 });
 
-// Compatibilité : nombre de dons de l'année demandée (jamais de noms ou d'emails).
-router.get("/donors/count", async (req, res) => {
+// Bilan agrégé anonymisé : aucun identifiant personnel n'est sélectionné ni renvoyé.
+router.get("/summary", async (req, res) => {
   const year = getRequestedYear(req, res);
   if (year === null) return;
 
   try {
-    const [result] = await sequelize.query(
-      `SELECT COALESCE(SUM(donation_count), 0)::bigint AS count
-       FROM public.donation_yearly_archives WHERE year = :year`,
-      { replacements: { year }, type: QueryTypes.SELECT },
-    );
-    const count = Number(result.count) || 0;
-    return res.status(200).json({ year, count, totalDonors: count, donationCount: count });
+    const { startOfYear, endOfYear } = getParisYearBounds(year);
+    const donations = await Donation.findAll({
+      attributes: ["date", "montant"],
+      where: { date: { [Op.between]: [startOfYear, endOfYear] } },
+      raw: true,
+    });
+    let total = 0;
+    const monthlyTotals = new Array(12).fill(0);
+    const tranches = [
+      { tranche: "< 20€", donationsCount: 0 },
+      { tranche: "20–50€", donationsCount: 0 },
+      { tranche: "50–100€", donationsCount: 0 },
+      { tranche: "> 100€", donationsCount: 0 },
+    ];
+
+    donations.forEach(({ date, montant }) => {
+      const amount = Number(montant) || 0;
+      const parisParts = getParisDateParts(new Date(date));
+      total += amount;
+      monthlyTotals[parisParts.month - 1] += amount;
+      if (amount < 20) tranches[0].donationsCount += 1;
+      else if (amount < 50) tranches[1].donationsCount += 1;
+      else if (amount <= 100) tranches[2].donationsCount += 1;
+      else tranches[3].donationsCount += 1;
+    });
+
+    const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+    return res.status(200).json({
+      year,
+      total: roundMoney(total),
+      donationsCount: donations.length,
+      donorsCount: donations.length,
+      donorsCountMeaning: "Nombre de dons (les donateurs distincts ne sont pas calculés).",
+      donsParMois: MONTH_NAMES.map((month, index) => ({ month, total: roundMoney(monthlyTotals[index]) })),
+      tranches,
+    });
+  } catch (error) {
+    console.error("Erreur summary :", error);
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// Compatibilité : nombre total de dons (le modèle ne distingue pas les donateurs).
+router.get("/donors/count", async (_req, res) => {
+  try {
+    const count = await Donation.count();
+    return res.status(200).json({ count, totalDonors: count });
   } catch (error) {
     console.error("Erreur donors/count :", error);
     return res.status(500).json({ error: error.message });
