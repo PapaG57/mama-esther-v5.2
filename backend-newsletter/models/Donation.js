@@ -16,6 +16,48 @@ const Donation = sequelize.define('Donation', {
     type: DataTypes.FLOAT,
     allowNull: false,
   },
+  montantBrut: {
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  contributionPlateforme: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  frais: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  montantNet: {
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  },
+  typePaiement: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
+  payloadBrut: {
+    type: DataTypes.JSONB,
+    allowNull: true,
+  },
+  montantBrutCents: {
+    type: DataTypes.BIGINT,
+    allowNull: true,
+  },
+  contributionCents: {
+    type: DataTypes.BIGINT,
+    allowNull: true,
+  },
+  fraisCents: {
+    type: DataTypes.BIGINT,
+    allowNull: true,
+  },
+  montantNetCents: {
+    type: DataTypes.BIGINT,
+    allowNull: true,
+  },
   source: {
     type: DataTypes.STRING,
     allowNull: true,

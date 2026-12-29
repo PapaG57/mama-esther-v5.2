@@ -61,16 +61,40 @@ router.post("/login", async (req, res) => {
 // ➕ Route pour ajouter un don manuel
 router.post("/manual-donation", verifyAdmin, validateDonation, async (req, res) => {
   try {
-    const { nomDonateur, montant, message, source } = req.body;
-
-    await Donation.create({
+    const {
       nomDonateur,
       montant,
-      commentaires: message,
+      email,
+      message,
+      commentaires,
       source,
+      contributionPlateforme = 0,
+      frais = 0,
+    } = req.body;
+    const amount = Number(montant);
+    const contribution = Number(contributionPlateforme) || 0;
+    const fees = Number(frais) || 0;
+    const manualSource = source?.trim() && source.trim().toLowerCase() !== "helloasso"
+      ? source.trim()
+      : "Manuel";
+
+    const donation = await Donation.create({
+      nomDonateur: nomDonateur.trim(),
+      email: email?.trim() || null,
+      montant: amount,
+      montantBrut: amount,
+      contributionPlateforme: contribution,
+      frais: fees,
+      montantNet: Math.max(0, amount - contribution - fees),
+      typePaiement: manualSource.toLowerCase(),
+      payloadBrut: null,
+      commentaires: (commentaires ?? message)?.trim() || null,
+      source: manualSource,
+      admin: req.admin?.identifiant || null,
+      date: new Date(),
     });
 
-    res.status(201).json({ message: "Don manuel ajouté avec succès" });
+    res.status(201).json({ message: "Don manuel ajouté avec succès", donation: { id: donation.id } });
   } catch (err) {
     console.error("Erreur ajout don manuel :", err);
     res.status(500).json({ error: "Erreur serveur" });

@@ -31,6 +31,28 @@ router.post("/webhook", async (req, res) => {
       }
 
       const montantEuro = montantCents / 100;
+      const getOptionalCents = (values) => {
+        const value = values.find((candidate) => typeof candidate === "number" && Number.isFinite(candidate));
+        return value === undefined ? 0 : Math.round(value);
+      };
+      const amountDetails = typeof data.amount === "object" && data.amount !== null ? data.amount : {};
+      const contributionCents = getOptionalCents([
+        amountDetails.contribution,
+        amountDetails.optionalContribution,
+        data.contribution,
+        data.optionalContribution,
+      ]);
+      const feeCents = getOptionalCents([
+        amountDetails.fees,
+        amountDetails.fee,
+        amountDetails.platformFee,
+        data.fees,
+        data.fee,
+        data.platformFee,
+      ]);
+      const contributionEuro = contributionCents / 100;
+      const feesEuro = feeCents / 100;
+      const netEuro = Math.max(0, (montantCents - contributionCents - feeCents) / 100);
 
       // 2. Extraction des infos du donateur
       const payer = data.payer || {};
@@ -46,6 +68,12 @@ router.post("/webhook", async (req, res) => {
           nomDonateur: nomDonateur,
           email: email,
           montant: montantEuro,
+          montantBrut: montantEuro,
+          contributionPlateforme: contributionEuro,
+          frais: feesEuro,
+          montantNet: netEuro,
+          typePaiement: "helloasso",
+          payloadBrut: notification,
           source: "HelloAsso",
           commentaires: `Don automatique via Webhook (${eventType} - ID: ${data.id || "N/A"})`,
           date: new Date(),
@@ -83,10 +111,17 @@ router.post("/helloasso-simulation", async (req, res) => {
   }
 
   try {
+    const montantEuro = Number(amount);
     const nouveauDon = await Donation.create({
       nomDonateur: `${firstName || ""} ${lastName || ""}`.trim() || "Donateur Simulé",
       email: email,
-      montant: amount,
+      montant: montantEuro,
+      montantBrut: montantEuro,
+      contributionPlateforme: 0,
+      frais: 0,
+      montantNet: montantEuro,
+      typePaiement: "helloasso",
+      payloadBrut: req.body,
       source: "HelloAsso",
       commentaires: "Don via HelloAsso (simulation)",
       date: new Date(),

@@ -6,7 +6,7 @@ export const adminService = {
   register: (data) => apiClient.post("/admin/register", data),
   getDons: () => apiClient.get("/admin/dons"),
   deleteDon: (id) => apiClient.delete(`/admin/dons/${id}`),
-  addManualDonation: (data) => apiClient.post("/donations/manual", data),
+  addManualDonation: (data) => apiClient.post("/admin/manual-donation", data),
   changeCredentials: (data) => apiClient.put("/admin/change-credentials", data),
 };
 
@@ -21,7 +21,52 @@ export const donationService = {
   getDonorsCount: (year) => year === undefined
     ? apiClient.get("/donations/donors/count")
     : apiClient.get("/donations/donors/count", { params: { year } }),
-  getYears: () => apiClient.get("/donations/years"),
+  getYears: async () => {
+    const parisYear = Number(new Intl.DateTimeFormat("en", {
+      timeZone: "Europe/Paris", year: "numeric",
+    }).format(new Date()));
+    try {
+      const response = await apiClient.get("/donations/years");
+      const rawYears = Array.isArray(response.data?.years) ? response.data.years : [];
+      const years = rawYears.map(Number).filter((year) => Number.isInteger(year) && year > 0);
+      return { ...response, data: { years: [...new Set([parisYear, ...years])].sort((a, b) => b - a) } };
+    } catch (error) {
+      console.warn("Impossible de charger les années de dons, repli sur l'année courante :", error);
+      return { data: { years: [parisYear] } };
+    }
+  },
+  getSummary: async (year) => {
+    const emptySummary = {
+      year,
+      total: 0,
+      donationsCount: 0,
+      donorsCount: 0,
+      donsParMois: ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"]
+        .map((month) => ({ month, total: 0 })),
+      tranches: ["< 20€", "20–50€", "50–100€", "> 100€"]
+        .map((tranche) => ({ tranche, donationsCount: 0 })),
+    };
+    try {
+      const response = await apiClient.get("/donations/summary", { params: { year } });
+      const data = response.data || {};
+      return {
+        ...response,
+        data: {
+          ...emptySummary,
+          ...data,
+          year: Number(data.year) || year,
+          total: Number(data.total) || 0,
+          donationsCount: Number(data.donationsCount) || 0,
+          donorsCount: Number(data.donorsCount) || Number(data.donationsCount) || 0,
+          donsParMois: Array.isArray(data.donsParMois) ? data.donsParMois : emptySummary.donsParMois,
+          tranches: Array.isArray(data.tranches) ? data.tranches : emptySummary.tranches,
+        },
+      };
+    } catch (error) {
+      console.warn(`Impossible de charger le bilan des dons ${year}, affichage de valeurs neutres :`, error);
+      return { data: emptySummary };
+    }
+  },
 };
 
 export const newsletterService = {

@@ -19,6 +19,8 @@ dist-ssr
 !backend-newsletter/.env.example
 *.sql
 !public/supabase/migrations/20261229_donations_yearly_archives.sql
+!public/supabase/migrations/20261229_donation_financial_breakdown.sql
+!public/supabase/migrations/20261229_donations_amounts_breakdown.sql
 
 # Outils IA & assistants locaux
 .aider*

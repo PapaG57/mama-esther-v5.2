@@ -28,51 +28,53 @@ const DonationCounter = () => {
   const [cumulTotal, setCumulTotal] = useState(0);
   const [anneeTotal, setAnneeTotal] = useState(0);
   const [donationCount, setDonationCount] = useState(0);
+  const [tranches, setTranches] = useState([]);
   const [mensuelData, setMensuelData] = useState(new Array(12).fill(0));
   const [showDetails, setShowDetails] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const fetchYearsAndTotal = async () => {
-      try {
-        const [countRes, yearsRes] = await Promise.all([
-          donationService.getCount(),
-          donationService.getYears(),
-        ]);
-        setCumulTotal(countRes.data.total || 0);
-        const years = yearsRes.data.years || [parisYear];
-        setAvailableYears(years);
-        setSelectedYear((currentYear) => years.includes(currentYear) ? currentYear : (years[0] || parisYear));
-      } catch (err) {
-        console.error("Erreur lors du chargement des années de dons :", err);
+      const [countResult, yearsResult] = await Promise.allSettled([
+        donationService.getCount(),
+        donationService.getYears(),
+      ]);
+      if (!active) return;
+
+      if (countResult.status === "fulfilled") {
+        setCumulTotal(Number(countResult.value.data?.total) || 0);
       }
+      const years = yearsResult.status === "fulfilled"
+        ? yearsResult.value.data.years
+        : [parisYear];
+      setAvailableYears(years);
+      setSelectedYear((currentYear) => years.includes(currentYear) ? currentYear : (years[0] || parisYear));
     };
-    fetchYearsAndTotal();
+    fetchYearsAndTotal().catch((error) => console.error("Erreur lors du chargement des années de dons :", error));
+    return () => { active = false; };
   }, [parisYear]);
 
   useEffect(() => {
     let active = true;
-    const fetchYear = async () => {
-      try {
-        const [annualRes, monthlyRes] = await Promise.all([
-          donationService.getAnnual(selectedYear),
-          donationService.getMonthly(selectedYear),
-        ]);
+    donationService.getSummary(selectedYear)
+      .then(({ data }) => {
         if (!active) return;
-        setAnneeTotal(annualRes.data.total || 0);
-        setDonationCount(annualRes.data.donationCount || 0);
-        const monthly = monthlyRes.data.donsParMois || [];
+        const monthly = Array.isArray(data.donsParMois) ? data.donsParMois : [];
+        setAnneeTotal(Number(data.total) || 0);
+        setDonationCount(Number(data.donationsCount) || 0);
+        setTranches(Array.isArray(data.tranches) ? data.tranches : []);
         setMensuelData(Array.from({ length: 12 }, (_, index) => Number(monthly[index]?.total) || 0));
-      } catch (err) {
-        console.error("Erreur lors de la récupération du bilan annuel des dons :", err);
+      })
+      .catch((error) => {
+        console.error("Erreur lors de la récupération du bilan annuel des dons :", error);
         if (active) {
           setAnneeTotal(0);
           setDonationCount(0);
+          setTranches([]);
           setMensuelData(new Array(12).fill(0));
         }
-      }
-    };
-    fetchYear();
+      });
     return () => { active = false; };
   }, [selectedYear]);
 
@@ -154,7 +156,7 @@ const DonationCounter = () => {
               value={selectedYear}
               onChange={(event) => setSelectedYear(Number(event.target.value))}
             >
-              {availableYears.map((year) => <option key={year} value={year}>{year}</option>)}
+              {[...availableYears].sort((a, b) => b - a).map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
             <button className="v2-btn-details" onClick={() => setShowSummary(true)}>
               {t("donationCounter.anonymousSummary")}
@@ -204,20 +206,34 @@ const DonationCounter = () => {
                 aria-labelledby="anonymous-summary-title"
               >
                 <h3 id="anonymous-summary-title">{t("donationCounter.summaryTitle", { year: selectedYear })}</h3>
-                <p>{t("donationCounter.summaryPrivacy")}</p>
-                <div className="v2-anonymous-summary-stats">
-                  <div className="v2-anonymous-summary-stat">
-                    <strong>{anneeTotal.toLocaleString()} €</strong>
-                    <span>{t("donationCounter.summaryTotal")}</span>
-                  </div>
-                  <div className="v2-anonymous-summary-stat">
-                    <strong>{donationCount.toLocaleString()}</strong>
-                    <span>{t("donationCounter.summaryCount")}</span>
-                  </div>
+                <p>Ce bilan respecte le RGPD.</p>
+                <div className="v2-anonymous-summary-total">
+                  <strong>{anneeTotal.toLocaleString()} €</strong>
+                  <span>{t("donationCounter.summaryTotal")}</span>
                 </div>
-                <button className="v2-btn v2-btn-primary" onClick={() => setShowSummary(false)}>
-                  {t("donationCounter.closeSummary")}
-                </button>
+                <ul className="v2-anonymous-summary-list">
+                  {tranches.map(({ tranche, donationsCount: count }) => (
+                    <li key={tranche}>
+                      <span>{tranche}</span>
+                      <strong>{Number(count) || 0} dons</strong>
+                    </li>
+                  ))}
+                  <li>
+                    <strong>Total</strong>
+                    <strong>{donationCount.toLocaleString()} dons</strong>
+                  </li>
+                </ul>
+                <div className="v2-anonymous-summary-actions">
+                  <button className="v2-btn v2-btn-primary" onClick={() => setShowSummary(false)}>
+                    FERMER
+                  </button>
+                  <button
+                    className="v2-btn v2-btn-primary"
+                    onClick={() => navigate(`/transparence/${selectedYear}`)}
+                  >
+                    Bilan complet
+                  </button>
+                </div>
               </section>
             </div>
           )}

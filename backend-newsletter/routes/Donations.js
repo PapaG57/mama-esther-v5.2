@@ -189,12 +189,16 @@ router.get("/summary", async (req, res) => {
   try {
     const { startOfYear, endOfYear } = getParisYearBounds(year);
     const donations = await Donation.findAll({
-      attributes: ["date", "montant"],
+      attributes: ["date", "montant", "montantBrut", "contributionPlateforme", "frais", "montantNet"],
       where: { date: { [Op.between]: [startOfYear, endOfYear] } },
       raw: true,
     });
-    let total = 0;
-    const monthlyTotals = new Array(12).fill(0);
+    let totalCents = 0;
+    let grossTotalCents = 0;
+    let platformContributionsCents = 0;
+    let feesTotalCents = 0;
+    let netTotalCents = 0;
+    const monthlyTotalsCents = new Array(12).fill(0);
     const tranches = [
       { tranche: "< 20€", donationsCount: 0 },
       { tranche: "20–50€", donationsCount: 0 },
@@ -202,25 +206,38 @@ router.get("/summary", async (req, res) => {
       { tranche: "> 100€", donationsCount: 0 },
     ];
 
-    donations.forEach(({ date, montant }) => {
-      const amount = Number(montant) || 0;
+    donations.forEach(({ date, montant, montantBrut, contributionPlateforme, frais, montantNet }) => {
+      // Legacy rows without breakdown use montant as the compatible gross/total basis.
+      const grossCents = Math.round((Number(montantBrut ?? montant) || 0) * 100);
+      const contributionCents = Math.round((Number(contributionPlateforme) || 0) * 100);
+      const feeCents = Math.round((Number(frais) || 0) * 100);
+      const netCents = montantNet === null || montantNet === undefined
+        ? Math.max(0, grossCents - contributionCents - feeCents)
+        : Math.round(Number(montantNet) * 100);
       const parisParts = getParisDateParts(new Date(date));
-      total += amount;
-      monthlyTotals[parisParts.month - 1] += amount;
-      if (amount < 20) tranches[0].donationsCount += 1;
-      else if (amount < 50) tranches[1].donationsCount += 1;
-      else if (amount <= 100) tranches[2].donationsCount += 1;
+      grossTotalCents += grossCents;
+      platformContributionsCents += contributionCents;
+      feesTotalCents += feeCents;
+      netTotalCents += netCents;
+      totalCents += grossCents;
+      monthlyTotalsCents[parisParts.month - 1] += grossCents;
+      if (grossCents < 2000) tranches[0].donationsCount += 1;
+      else if (grossCents < 5000) tranches[1].donationsCount += 1;
+      else if (grossCents <= 10000) tranches[2].donationsCount += 1;
       else tranches[3].donationsCount += 1;
     });
 
-    const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+    const roundMoney = (cents) => cents / 100;
     return res.status(200).json({
       year,
-      total: roundMoney(total),
+      total: roundMoney(totalCents),
+      grossTotal: roundMoney(grossTotalCents),
+      platformContributionsTotal: roundMoney(platformContributionsCents),
+      feesTotal: roundMoney(feesTotalCents),
+      netTotal: roundMoney(netTotalCents),
       donationsCount: donations.length,
       donorsCount: donations.length,
-      donorsCountMeaning: "Nombre de dons (les donateurs distincts ne sont pas calculés).",
-      donsParMois: MONTH_NAMES.map((month, index) => ({ month, total: roundMoney(monthlyTotals[index]) })),
+      donsParMois: MONTH_NAMES.map((month, index) => ({ month, total: roundMoney(monthlyTotalsCents[index]) })),
       tranches,
     });
   } catch (error) {
