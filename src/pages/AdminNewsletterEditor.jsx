@@ -21,12 +21,15 @@ const AdminNewsletterEditor = () => {
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
+  const [isGeneratingPdfPreview, setIsGeneratingPdfPreview] = useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
   const currentLang = i18n.language.split('-')[0] === 'en' ? 'en' : 'fr';
   
   const [activeBlockId, setActiveBlockId] = useState(null);
   const [showMobileTools, setShowMobileTools] = useState(false);
   const fileInputRef = useRef(null);
   const [uploadTarget, setUploadTarget] = useState(null);
+  const pdfPreviewUrlRef = useRef(null);
 
   // Édition locale - Textes
   const [isEditingEdito, setIsEditingEdito] = useState(false);
@@ -327,24 +330,81 @@ const AdminNewsletterEditor = () => {
     setShowSaveModal(true);
   };
 
-  // Fonction pour visionner le PDF officiel via le backend/Supabase
+  const closePdfPreview = () => {
+    if (pdfPreviewUrlRef.current) {
+      URL.revokeObjectURL(pdfPreviewUrlRef.current);
+      pdfPreviewUrlRef.current = null;
+    }
+    setPdfPreviewUrl(null);
+  };
+
+  useEffect(() => () => {
+    if (pdfPreviewUrlRef.current) URL.revokeObjectURL(pdfPreviewUrlRef.current);
+  }, []);
+
+  // Génère un aperçu temporaire à partir du brouillon courant, sans enregistrer la newsletter.
   const handleViewPDF = async () => {
+    setIsGeneratingPdfPreview(true);
     try {
-      toast.info("Génération du PDF officiel... 📄");
-
-      if (id) {
-        const res = await newsletterService.generatePdf(id);
-        if (res?.data?.pdfPath) {
-          window.open(res.data.pdfPath, '_blank');
-          return;
+      const imageSources = [data.bannerImage, data.presidentImage, ...data.blocks.map((block) => block.image)];
+      const localImageData = new Map();
+      await Promise.all(imageSources.map(async (source) => {
+        if (!source?.startsWith('blob:') || localImageData.has(source)) return;
+        try {
+          const response = await fetch(source);
+          const imageBlob = await response.blob();
+          localImageData.set(source, await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(imageBlob);
+          }));
+        } catch (error) {
+          console.warn('Impossible de préparer une image locale pour l’aperçu PDF.', error);
         }
+      }));
+
+      const res = await newsletterService.previewPdf({
+        title: data.title[currentLang] || 'Newsletter',
+        number: data.number,
+        date: data.date,
+        bannerImage: localImageData.get(data.bannerImage) || data.bannerImage,
+        presidentImage: localImageData.get(data.presidentImage) || data.presidentImage,
+        edito: data.edito[currentLang] || '',
+        blocks: data.blocks.map((block) => ({
+          text: block.text?.[currentLang] || '',
+          image: localImageData.get(block.image) || block.image || '',
+          mediaType: block.mediaType || 'image',
+          styles: block.styles || {},
+        })),
+      });
+
+      if (!(res.data instanceof Blob) || res.data.size === 0) {
+        throw new Error('Le serveur a renvoyé un aperçu PDF vide ou invalide.');
       }
-
-      toast.warning("Veuillez d'abord enregistrer la newsletter pour générer sa visionneuse PDF.");
-
+      closePdfPreview();
+      const url = URL.createObjectURL(res.data);
+      pdfPreviewUrlRef.current = url;
+      setPdfPreviewUrl(url);
     } catch (err) {
       console.error(err);
-      toast.error("Erreur lors de la génération du PDF : " + (err.response?.data?.error || err.message));
+      const responseData = err.original?.response?.data || err.response?.data;
+      let message = err.message || 'Une erreur inattendue est survenue.';
+      if (responseData instanceof Blob) {
+        try {
+          const errorPayload = JSON.parse(await responseData.text());
+          message = errorPayload.error || message;
+        } catch {
+          message = 'Le serveur n’a pas pu générer l’aperçu PDF. Réessayez.';
+        }
+      } else if (responseData?.error) {
+        message = responseData.error;
+      } else if (err.original?.message) {
+        message = err.message;
+      }
+      toast.error(`Erreur lors de la génération de l’aperçu PDF : ${message}`);
+    } finally {
+      setIsGeneratingPdfPreview(false);
     }
   };
 
@@ -790,6 +850,8 @@ const AdminNewsletterEditor = () => {
 
           <button 
             onClick={handleViewPDF}
+            disabled={isGeneratingPdfPreview}
+            aria-busy={isGeneratingPdfPreview}
             style={{ 
               padding: '12px 20px', 
               borderRadius: '8px', 
@@ -808,7 +870,7 @@ const AdminNewsletterEditor = () => {
             }}
             title="Vérifier la mise en page, les sauts de page et la structure graphique"
           >
-            👁️ Visionner le PDF (Contrôle Qualité)
+            {isGeneratingPdfPreview ? 'Génération de l’aperçu PDF…' : '👁️ Visionner le PDF (Contrôle Qualité)'}
           </button>
 
           <div className="tool-group">
@@ -1120,6 +1182,29 @@ const AdminNewsletterEditor = () => {
           </div>
         </div>
       )}
+
+      {pdfPreviewUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aperçu PDF de la newsletter"
+          onClick={(event) => { if (event.target === event.currentTarget) closePdfPreview(); }}
+          style={{ position: 'fixed', inset: 0, zIndex: 100000, display: 'flex', flexDirection: 'column', padding: '20px', background: 'rgba(0,0,0,0.82)' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', maxWidth: '1200px', width: '100%', margin: '0 auto 12px', color: '#fff' }}>
+            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Contrôle qualité — aperçu PDF temporaire</h2>
+            <button className="v2-btn" type="button" onClick={closePdfPreview} aria-label="Fermer l’aperçu PDF">
+              <FontAwesomeIcon icon={faTimes} /> Fermer
+            </button>
+          </div>
+          <iframe
+            src={pdfPreviewUrl}
+            title="Aperçu PDF temporaire de la newsletter"
+            style={{ flex: 1, width: '100%', maxWidth: '1200px', minHeight: 0, margin: '0 auto', border: 0, borderRadius: '8px', background: '#fff' }}
+          />
+        </div>
+      )}
+
 
       {/* MODALE DE CONFIRMATION DE SAUVEGARDE */}
       {showSaveModal && (

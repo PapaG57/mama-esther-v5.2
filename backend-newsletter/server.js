@@ -69,6 +69,8 @@ app.use(
 app.use(helmet());
 
 // 2. 📦 PARSERS
+// Images locales non enregistrées (data URL) uniquement pour l’aperçu PDF temporaire.
+app.use("/api/newsletters/preview-pdf", express.json({ limit: "12mb" }));
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 

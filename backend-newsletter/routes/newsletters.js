@@ -1,4 +1,5 @@
 import express from "express";
+import process from "node:process";
 import Newsletter from "../models/Newsletter.js";
 import verifyAdmin from "../middlewares/verifyAdmin.js";
 import logger from "../utils/logger.js";
@@ -6,6 +7,7 @@ import dotenv from "dotenv";
 import multer from "multer";
 import { Op } from "sequelize";
 import { generateNewsletterPdf } from "../utils/pdf-generator.js";
+import { generateNewsletterPreviewPdf } from "../utils/preview-pdf-generator.js";
 import Subscriber from "../models/Subscriber.js";
 import { sendNewsletterToSubscriber } from "../utils/send-email.js";
 
@@ -177,6 +179,49 @@ router.delete("/:id", verifyAdmin, async (req, res) => {
     res.status(500).json({ error: "Erreur serveur" });
   }
 });
+// 3ter. 👁️ APERÇU PDF DU BROUILLON (ADMIN — PDF en mémoire, sans écriture BDD/disque)
+router.post("/preview-pdf", verifyAdmin, async (req, res) => {
+  try {
+    const { title, number, date, bannerImage, presidentImage, edito, blocks } = req.body || {};
+    if (typeof title !== "string" || !Array.isArray(blocks)) {
+      return res.status(400).json({ error: "Le titre et les blocs du brouillon sont requis pour l’aperçu PDF." });
+    }
+    if (blocks.length > 100) {
+      return res.status(400).json({ error: "Le brouillon contient trop de blocs pour générer un aperçu PDF." });
+    }
+
+    const previewPayload = {
+      title: title.slice(0, 500),
+      number: String(number || "").slice(0, 100),
+      date: String(date || "").slice(0, 30),
+      bannerImage: typeof bannerImage === "string" ? bannerImage.slice(0, 4_000_000) : "",
+      presidentImage: typeof presidentImage === "string" ? presidentImage.slice(0, 4_000_000) : "",
+      edito: typeof edito === "string" ? edito.slice(0, 100_000) : "",
+      blocks: blocks.map((block) => ({
+        text: typeof block?.text === "string" ? block.text.slice(0, 100_000) : "",
+        image: typeof block?.image === "string" ? block.image.slice(0, 4_000_000) : "",
+        mediaType: block?.mediaType === "video" ? "video" : "image",
+        styles: { color: typeof block?.styles?.color === "string" ? block.styles.color : "" },
+      })),
+    };
+    const frontendOrigin = process.env.FRONTEND_URL || process.env.FRONT_URL || "https://www.mamaesther.org";
+    const backendOrigin = `${req.protocol}://${req.get("host")}`;
+    const pdf = await generateNewsletterPreviewPdf(previewPayload, { frontendOrigin, backendOrigin });
+
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'inline; filename="newsletter-preview.pdf"',
+      "Content-Length": pdf.length,
+      "Cache-Control": "no-store",
+    });
+    return res.status(200).send(pdf);
+  } catch (err) {
+    logger.error("Erreur lors de la génération de l’aperçu PDF:", err);
+    return res.status(500).json({ error: "Échec de la génération de l’aperçu PDF. Vérifiez que le service PDF est disponible, puis réessayez." });
+  }
+});
+
+
 
 // 3quater. 📁 RÉGÉNÉRER PDF (ADMIN SEULEMENT)
 router.post("/:id/generate-pdf", verifyAdmin, async (req, res) => {

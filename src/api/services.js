@@ -49,6 +49,7 @@ export const newsletterService = {
   update: (id, data) => apiClient.put(`/newsletters/${id}`, data),
   delete: (id) => apiClient.delete(`/newsletters/${id}`),
   broadcast: (id) => apiClient.post(`/newsletters/${id}/broadcast`),
+  previewPdf: (draft) => apiClient.post("/newsletters/preview-pdf", draft, { responseType: "blob" }),
   aiGenerate: (prompt, action) => apiClient.post("/newsletters/ai-generate", { prompt, action }),
   uploadPdf: (id, formData) =>
     apiClient.post(`/newsletters/${id}/upload-pdf`, formData, {
