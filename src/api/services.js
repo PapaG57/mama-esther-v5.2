@@ -12,9 +12,16 @@ export const adminService = {
 
 export const donationService = {
   getCount: () => apiClient.get("/donations/count"),
-  getAnnual: () => apiClient.get("/donations/annee"),
-  getMonthly: () => apiClient.get("/donations/mois"),
-  getDonorsCount: () => apiClient.get("/donations/donors/count"),
+  getAnnual: (year) => year === undefined
+    ? apiClient.get("/donations/annee")
+    : apiClient.get("/donations/annee", { params: { year } }),
+  getMonthly: (year) => year === undefined
+    ? apiClient.get("/donations/mois")
+    : apiClient.get("/donations/mois", { params: { year } }),
+  getDonorsCount: (year) => year === undefined
+    ? apiClient.get("/donations/donors/count")
+    : apiClient.get("/donations/donors/count", { params: { year } }),
+  getYears: () => apiClient.get("/donations/years"),
 };
 
 export const newsletterService = {
