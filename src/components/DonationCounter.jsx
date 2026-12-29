@@ -27,6 +27,10 @@ const DonationCounter = () => {
   const [availableYears, setAvailableYears] = useState([parisYear]);
   const [cumulTotal, setCumulTotal] = useState(0);
   const [anneeTotal, setAnneeTotal] = useState(0);
+  const [grossTotal, setGrossTotal] = useState(0);
+  const [platformContributionsTotal, setPlatformContributionsTotal] = useState(0);
+  const [feesTotal, setFeesTotal] = useState(0);
+  const [netTotal, setNetTotal] = useState(0);
   const [donationCount, setDonationCount] = useState(0);
   const [tranches, setTranches] = useState([]);
   const [mensuelData, setMensuelData] = useState(new Array(12).fill(0));
@@ -61,7 +65,12 @@ const DonationCounter = () => {
       .then(({ data }) => {
         if (!active) return;
         const monthly = Array.isArray(data.donsParMois) ? data.donsParMois : [];
-        setAnneeTotal(Number(data.total) || 0);
+        const total = Number(data.total) || 0;
+        setAnneeTotal(total);
+        setGrossTotal(data.grossTotal == null ? total : (Number(data.grossTotal) || 0));
+        setPlatformContributionsTotal(Number(data.platformContributionsTotal) || 0);
+        setFeesTotal(Number(data.feesTotal) || 0);
+        setNetTotal(data.netTotal == null ? total : (Number(data.netTotal) || 0));
         setDonationCount(Number(data.donationsCount) || 0);
         setTranches(Array.isArray(data.tranches) ? data.tranches : []);
         setMensuelData(Array.from({ length: 12 }, (_, index) => Number(monthly[index]?.total) || 0));
@@ -70,6 +79,10 @@ const DonationCounter = () => {
         console.error("Erreur lors de la récupération du bilan annuel des dons :", error);
         if (active) {
           setAnneeTotal(0);
+          setGrossTotal(0);
+          setPlatformContributionsTotal(0);
+          setFeesTotal(0);
+          setNetTotal(0);
           setDonationCount(0);
           setTranches([]);
           setMensuelData(new Array(12).fill(0));
@@ -211,6 +224,15 @@ const DonationCounter = () => {
                   <strong>{anneeTotal.toLocaleString()} €</strong>
                   <span>{t("donationCounter.summaryTotal")}</span>
                 </div>
+                {(platformContributionsTotal > 0 || feesTotal > 0) ? (
+                  <div className="v2-anonymous-summary-financials">
+                    <div><span>Total brut versé</span><strong>{grossTotal.toLocaleString()} €</strong></div>
+                    <div><span>Contributions facultatives / frais plateforme</span><strong>{platformContributionsTotal.toLocaleString()} € / {feesTotal.toLocaleString()} €</strong></div>
+                    <div><span>Net perçu par l'association</span><strong>{netTotal.toLocaleString()} €</strong></div>
+                  </div>
+                ) : (
+                  <p className="v2-anonymous-summary-net">Net perçu par l'association : <strong>{netTotal.toLocaleString()} €</strong></p>
+                )}
                 <ul className="v2-anonymous-summary-list">
                   {tranches.map(({ tranche, donationsCount: count }) => (
                     <li key={tranche}>

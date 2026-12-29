@@ -197,6 +197,27 @@
 .v2-anonymous-summary-total strong,
 .v2-anonymous-summary-total span { display: block; }
 .v2-anonymous-summary-total strong { font-size: 1.5rem; }
+.v2-anonymous-summary-financials {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #e4eee9;
+  border-radius: var(--radius-lg);
+  background: #fbfdfc;
+}
+.v2-anonymous-summary-financials div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.v2-anonymous-summary-financials div + div {
+  padding-top: 10px;
+  border-top: 1px solid #e4eee9;
+}
+.v2-anonymous-summary-financials strong { text-align: right; }
+.v2-anonymous-summary-net { margin: 16px 0; }
 .v2-anonymous-summary-list {
   margin: 16px 0 22px;
   padding: 0;
