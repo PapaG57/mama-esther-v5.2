@@ -49,11 +49,12 @@ const DonationCounter = () => {
       if (countResult.status === "fulfilled") {
         setCumulTotal(Number(countResult.value.data?.total) || 0);
       }
-      const years = yearsResult.status === "fulfilled"
-        ? yearsResult.value.data.years
-        : [parisYear];
+      const returnedYears = yearsResult.status === "fulfilled" && Array.isArray(yearsResult.value.data?.years)
+        ? yearsResult.value.data.years.map(Number).filter((year) => Number.isInteger(year) && year >= 1900 && year <= 9999)
+        : [];
+      const years = [...new Set([2025, parisYear, ...returnedYears])].sort((a, b) => b - a);
       setAvailableYears(years);
-      setSelectedYear((currentYear) => years.includes(currentYear) ? currentYear : (years[0] || parisYear));
+      setSelectedYear((currentYear) => years.includes(currentYear) ? currentYear : years[0]);
     };
     fetchYearsAndTotal().catch((error) => console.error("Erreur lors du chargement des années de dons :", error));
     return () => { active = false; };
@@ -262,7 +263,9 @@ const DonationCounter = () => {
                     </ul>
                   ) : (
                     <p className="v2-anonymous-donations-empty">
-                      Le détail anonyme des dons n'est pas disponible pour cette année.
+                      {donationCount === 0
+                        ? "Aucun don enregistré pour cette année."
+                        : "Le détail anonyme des dons n'est pas disponible pour cette année."}
                     </p>
                   )}
                 </div>

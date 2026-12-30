@@ -28,8 +28,11 @@ export default function Transparency() {
   useEffect(() => {
     let active = true;
     donationService.getYears().then(({ data }) => {
-      if (active) setYears([...new Set([year, parisYear, ...(Array.isArray(data?.years) ? data.years : [])])].sort((a, b) => b - a));
-    }).catch(() => { if (active) setYears([...new Set([year, parisYear])].sort((a, b) => b - a)); });
+      const returnedYears = Array.isArray(data?.years)
+        ? data.years.map(Number).filter((item) => Number.isInteger(item) && item >= 1900 && item <= 9999)
+        : [];
+      if (active) setYears([...new Set([2025, year, parisYear, ...returnedYears])].sort((a, b) => b - a));
+    }).catch(() => { if (active) setYears([...new Set([2025, year, parisYear])].sort((a, b) => b - a)); });
     return () => { active = false; };
   }, [year, parisYear]);
   useEffect(() => {
@@ -114,7 +117,7 @@ export default function Transparency() {
               </table>
               <p className="transparency-list-note">Dix dons les plus récents au maximum.</p>
             </div>
-          ) : <p className="transparency-notice">Aucun détail anonymisé n’est disponible pour cette année.</p>}
+          ) : <p className="transparency-notice">{Number(summary?.donationsCount) === 0 ? "Aucun don enregistré pour cette année." : "Aucun détail anonymisé n’est disponible pour cette année."}</p>}
         </section>
       </main>
     </div>

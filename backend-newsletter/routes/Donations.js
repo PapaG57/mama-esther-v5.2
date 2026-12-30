@@ -140,7 +140,7 @@ router.get("/years", async (_req, res) => {
       where: { date: { [Op.ne]: null } },
       raw: true,
     });
-    const years = new Set([getParisCurrentYear()]);
+    const years = new Set([2025, getParisCurrentYear()]);
     rows.forEach(({ date }) => years.add(getParisDateParts(new Date(date)).year));
     return res.status(200).json({ years: [...years].sort((a, b) => b - a) });
   } catch (error) {
