@@ -74,6 +74,65 @@
   box-shadow: 0 0 0 4px rgba(0, 122, 94, 0.05);
 }
 
+
+/* Annual public donation allocation editor */
+.allocation-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #d7e7dd;
+  border-radius: 18px;
+  background: #f6faf7;
+}
+.allocation-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.allocation-editor-heading h3 { margin: 0; color: #173b32; }
+.allocation-total-indicator {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #eaf5ee;
+  color: #263a30;
+  line-height: 1.6;
+}
+.allocation-editor-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #d9e4dc;
+  border-radius: 14px;
+  background: #fff;
+}
+.allocation-editor-row legend {
+  padding: 0 8px;
+  color: #145a3b;
+  font-weight: 800;
+}
+.allocation-editor-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: #33483e;
+  font-weight: 700;
+}
+.allocation-editor-row .admin-v2-input { min-width: 0; padding: 12px; }
+.allocation-editor-row > button { justify-self: start; }
+
+@media (max-width: 640px) {
+  .allocation-editor { padding: 14px; }
+  .allocation-editor-row { grid-template-columns: 1fr; padding: 14px; }
+}
+
 .admin-v2-list-section {
   background: white;
   padding: 40px;

@@ -20,6 +20,7 @@ export default function Transparency() {
   const [years, setYears] = useState([year]);
   const [summary, setSummary] = useState(null);
   const [allocationText, setAllocationText] = useState("");
+  const [allocations, setAllocations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -46,9 +47,15 @@ export default function Transparency() {
       if (active) { setSummary(null); setError(true); }
     }).finally(() => { if (active) setLoading(false); });
     donationService.getAllocation(year).then(({ data }) => {
-      if (active) setAllocationText(typeof data?.text === "string" ? data.text : "");
+      if (active) {
+        setAllocationText(typeof data?.text === "string" ? data.text : "");
+        setAllocations(Array.isArray(data?.allocations) ? data.allocations : []);
+      }
     }).catch(() => {
-      if (active) setAllocationText("");
+      if (active) {
+        setAllocationText("");
+        setAllocations([]);
+      }
     });
     return () => { active = false; };
   }, [year]);
@@ -111,9 +118,27 @@ export default function Transparency() {
         </section>
         <section className="transparency-panel">
           <h2>Affectation des dons en {year}</h2>
-          {allocationText.trim()
-            ? <p className="transparency-allocation-text">{allocationText}</p>
-            : <p className="transparency-notice">Les informations sur l’affectation des dons pour cette année ne sont pas encore renseignées.</p>}
+          {allocationText.trim() && <p className="transparency-allocation-text">{allocationText}</p>}
+          {allocations.length > 0 ? (
+            <div className="transparency-allocation-list">
+              {allocations.map((allocation, index) => (
+                <article className="transparency-allocation-item" key={`allocation-${index}`}>
+                  <div className="transparency-allocation-item-heading">
+                    <h3>{allocation.categorie || `Poste ${index + 1}`}</h3>
+                    <strong>{euros(allocation.montant)}</strong>
+                  </div>
+                  <dl>
+                    {allocation.lieu && <div><dt>Lieu</dt><dd>{allocation.lieu}</dd></div>}
+                    {allocation.statut && <div><dt>Statut</dt><dd>{allocation.statut}</dd></div>}
+                    {allocation.periode && <div><dt>Période</dt><dd>{allocation.periode}</dd></div>}
+                    {allocation.note && <div><dt>Note</dt><dd>{allocation.note}</dd></div>}
+                  </dl>
+                </article>
+              ))}
+            </div>
+          ) : !allocationText.trim() ? (
+            <p className="transparency-notice">Les informations sur l’affectation des dons pour cette année ne sont pas encore renseignées.</p>
+          ) : null}
         </section>
         <section className="transparency-panel">
           <h2>Répartition mensuelle</h2>

@@ -12,6 +12,11 @@ const DonationAllocation = sequelize.define("DonationAllocation", {
     allowNull: false,
     defaultValue: "",
   },
+  allocations: {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: [],
+  },
   updatedAt: {
     type: DataTypes.DATE,
     allowNull: false,

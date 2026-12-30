@@ -21,7 +21,7 @@ import "../styles/AdminV2.css";
 import PasswordField from "../components/PasswordField";
 import confetti from "canvas-confetti";
 import { useTranslation } from "react-i18next";
-import { adminService } from "../api/services";
+import { adminService, donationService } from "../api/services";
 import { toast } from "react-toastify";
 import Navbar from "../components/Navbar";
 
@@ -49,6 +49,8 @@ export default function Admin() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [allocationYear, setAllocationYear] = useState(Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date())));
   const [allocationText, setAllocationText] = useState("");
+  const [allocations, setAllocations] = useState([]);
+  const [allocationNet, setAllocationNet] = useState(0);
   const [allocationLoading, setAllocationLoading] = useState(false);
 
   const [nomDonateur, setNomDonateur] = useState("");
@@ -222,23 +224,54 @@ export default function Admin() {
 
   useEffect(() => {
     let active = true;
-    adminService.getAllocation(allocationYear)
-      .then(({ data }) => { if (active) setAllocationText(typeof data?.text === "string" ? data.text : ""); })
-      .catch((err) => {
-        if (active) {
-          setAllocationText("");
-          toast.error(err.message || "Impossible de charger le texte d'affectation.");
-        }
-      });
+    setAllocationText("");
+    setAllocations([]);
+    setAllocationNet(0);
+    Promise.allSettled([
+      adminService.getAllocation(allocationYear),
+      donationService.getSummary(allocationYear),
+    ]).then(([allocationResult, summaryResult]) => {
+      if (!active) return;
+      if (allocationResult.status === "fulfilled") {
+        const data = allocationResult.value.data;
+        setAllocationText(typeof data?.text === "string" ? data.text : "");
+        setAllocations(Array.isArray(data?.allocations) ? data.allocations : []);
+      } else {
+        setAllocationText("");
+        setAllocations([]);
+        toast.error(allocationResult.reason?.message || "Impossible de charger les affectations.");
+      }
+      const summary = summaryResult.status === "fulfilled" ? summaryResult.value.data : null;
+      setAllocationNet(Number(summary?.netTotal ?? summary?.total) || 0);
+    });
     return () => { active = false; };
   }, [allocationYear]);
+
+  const updateAllocationField = (index, field, value) => {
+    setAllocations((current) => current.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, [field]: value } : item
+    )));
+  };
+
+  const addAllocation = () => {
+    setAllocations((current) => [...current, {
+      categorie: "",
+      lieu: "",
+      montant: 0,
+      statut: "prevu",
+      periode: "",
+      note: "",
+    }]);
+  };
+
+  const allocatedTotal = allocations.reduce((sum, item) => sum + (Number(item.montant) || 0), 0);
 
   const handleSaveAllocation = async (e) => {
     e.preventDefault();
     setAllocationLoading(true);
     try {
-      await adminService.updateAllocation(allocationYear, allocationText);
-      toast.success(`Texte d'affectation ${allocationYear} enregistré.`);
+      await adminService.updateAllocation(allocationYear, { text: allocationText, allocations });
+      toast.success(`Affectation ${allocationYear} enregistrée.`);
     } catch (err) {
       toast.error(err.response?.data?.error || err.message || t("admin.messages.networkError"));
     } finally {
@@ -439,8 +472,47 @@ export default function Admin() {
                 <input id="allocation-year" type="number" className="admin-v2-input" value={allocationYear} onChange={(e) => setAllocationYear(Number(e.target.value))} min="1900" max="9999" required />
                 <label htmlFor="allocation-text">Explication affichée dans le bilan de transparence</label>
                 <textarea id="allocation-text" className="admin-v2-input" style={{minHeight: "160px"}} value={allocationText} onChange={(e) => setAllocationText(e.target.value)} maxLength="10000" placeholder="Décrivez les actions ou bénéficiaires collectifs soutenus par les dons de cette année…" />
+                <div className="allocation-editor">
+                  <div className="allocation-editor-heading">
+                    <h3>Postes d’affectation</h3>
+                    <button type="button" className="v2-btn v2-btn-outline-green" onClick={addAllocation}>Ajouter un poste</button>
+                  </div>
+                  <p className="allocation-total-indicator">
+                    Total affecté : <strong>{allocatedTotal.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</strong>
+                    {" · "}Net perçu en {allocationYear} : <strong>{allocationNet.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</strong>
+                    {" · "}Écart indicatif : <strong>{(allocatedTotal - allocationNet).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</strong>
+                  </p>
+                  {allocations.map((allocation, index) => (
+                    <fieldset className="allocation-editor-row" key={`allocation-${index}`}>
+                      <legend>Poste {index + 1}</legend>
+                      <label>Catégorie
+                        <input className="admin-v2-input" type="text" maxLength="200" value={allocation.categorie ?? ""} onChange={(e) => updateAllocationField(index, "categorie", e.target.value)} />
+                      </label>
+                      <label>Lieu
+                        <input className="admin-v2-input" type="text" maxLength="200" value={allocation.lieu ?? ""} onChange={(e) => updateAllocationField(index, "lieu", e.target.value)} />
+                      </label>
+                      <label>Montant (€)
+                        <input className="admin-v2-input" type="number" min="0" step="0.01" value={allocation.montant ?? 0} onChange={(e) => updateAllocationField(index, "montant", e.target.value)} required />
+                      </label>
+                      <label>Statut
+                        <select className="admin-v2-input" value={allocation.statut ?? "prevu"} onChange={(e) => updateAllocationField(index, "statut", e.target.value)} required>
+                          <option value="prevu">Prévu</option>
+                          <option value="en_cours">En cours</option>
+                          <option value="realise">Réalisé</option>
+                        </select>
+                      </label>
+                      <label>Période
+                        <input className="admin-v2-input" type="text" maxLength="100" value={allocation.periode ?? ""} onChange={(e) => updateAllocationField(index, "periode", e.target.value)} />
+                      </label>
+                      <label>Note (sans donnée nominative)
+                        <textarea className="admin-v2-input" maxLength="2000" value={allocation.note ?? ""} onChange={(e) => updateAllocationField(index, "note", e.target.value)} />
+                      </label>
+                      <button type="button" className="v2-btn v2-btn-outline-green" onClick={() => setAllocations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Supprimer ce poste</button>
+                    </fieldset>
+                  ))}
+                </div>
                 <button type="submit" className="v2-btn v2-btn-primary" disabled={allocationLoading}>
-                  {allocationLoading ? "Enregistrement…" : "Enregistrer le texte annuel"}
+                  {allocationLoading ? "Enregistrement…" : "Enregistrer les affectations"}
                 </button>
               </form>
             </div>

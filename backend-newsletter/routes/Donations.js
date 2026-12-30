@@ -159,7 +159,11 @@ router.get("/allocations/:year", async (req, res) => {
 
   try {
     const allocation = await DonationAllocation.findByPk(year);
-    return res.status(200).json({ year, text: allocation?.text || "" });
+    return res.status(200).json({
+      year,
+      text: allocation?.text || "",
+      allocations: Array.isArray(allocation?.allocations) ? allocation.allocations : [],
+    });
   } catch (error) {
     console.error("Erreur récupération affectation des dons :", error);
     return res.status(500).json({ error: "Erreur serveur" });

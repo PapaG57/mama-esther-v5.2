@@ -105,12 +105,44 @@
 
 .transparency-panel { margin-bottom: 24px; }
 .transparency-allocation-text {
-  margin: 0;
+  margin: 0 0 18px;
   color: #173b32;
   line-height: 1.75;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.transparency-allocation-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+.transparency-allocation-item {
+  padding: 18px;
+  border: 1px solid #d9e8df;
+  border-radius: 14px;
+  background: #f8fbf9;
+  color: #263a30;
+  overflow-wrap: anywhere;
+}
+.transparency-allocation-item-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.transparency-allocation-item h3 {
+  margin: 0;
+  color: #173b32;
+  font-size: 1.05rem;
+}
+.transparency-allocation-item-heading strong {
+  color: #145a3b;
+  white-space: nowrap;
+}
+.transparency-allocation-item dl { margin: 14px 0 0; }
+.transparency-allocation-item dl > div { margin-top: 10px; }
+.transparency-allocation-item dt { color: #52665e; font-size: 0.85rem; font-weight: 700; }
+.transparency-allocation-item dd { margin: 2px 0 0; white-space: pre-wrap; }
 .transparency-panel h2 {
   margin: 0 0 18px;
   color: #173b32;

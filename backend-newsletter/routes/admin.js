@@ -212,19 +212,38 @@ router.put("/donations/allocations/:year", verifyAdmin, async (req, res) => {
   if (!/^\d{4}$/.test(req.params.year) || !Number.isInteger(year) || year < 1900 || year > 9999) {
     return res.status(400).json({ error: "L'année doit être au format YYYY." });
   }
-  const schema = Joi.object({ text: Joi.string().allow("").max(10000).required() }).unknown(false);
-  const { error, value } = schema.validate(req.body);
+  const allocationSchema = Joi.object({
+    categorie: Joi.string().allow("").max(200).required(),
+    lieu: Joi.string().allow("").max(200).required(),
+    montant: Joi.number().min(0).required().custom((value, helpers) => (
+      Number.isFinite(value) ? value : helpers.error("number.base")
+    )),
+    statut: Joi.string().valid("prevu", "en_cours", "realise").required(),
+    periode: Joi.string().allow("").max(100).required(),
+    note: Joi.string().allow("").max(2000).required(),
+  }).unknown(false);
+  const schema = Joi.object({
+    text: Joi.string().allow("").max(10000),
+    allocations: Joi.array().items(allocationSchema).max(500),
+  }).min(1).unknown(false);
+  const { error, value } = schema.validate(req.body, { abortEarly: true, convert: true });
   if (error) return res.status(400).json({ error: error.details[0].message });
 
   try {
     const [allocation] = await DonationAllocation.findOrCreate({
       where: { year },
-      defaults: { year, text: value.text, updatedAt: new Date() },
+      defaults: { year, text: value.text ?? "", allocations: value.allocations ?? [], updatedAt: new Date() },
     });
-    if (allocation.text !== value.text) {
-      await allocation.update({ text: value.text, updatedAt: new Date() });
-    }
-    return res.status(200).json({ message: "Texte d'affectation enregistré.", year, text: allocation.text });
+    const updates = { updatedAt: new Date() };
+    if (Object.hasOwn(value, "text")) updates.text = value.text;
+    if (Object.hasOwn(value, "allocations")) updates.allocations = value.allocations;
+    await allocation.update(updates);
+    return res.status(200).json({
+      message: "Affectation des dons enregistrée.",
+      year,
+      text: allocation.text || "",
+      allocations: Array.isArray(allocation.allocations) ? allocation.allocations : [],
+    });
   } catch (err) {
     console.error("Erreur enregistrement affectation des dons :", err);
     return res.status(500).json({ error: "Erreur serveur" });

@@ -10,7 +10,12 @@ export const adminService = {
 
   addManualDonation: (data) => apiClient.post("/admin/manual-donation", data),
   getAllocation: (year) => apiClient.get(`/donations/allocations/${year}`),
-  updateAllocation: (year, text) => apiClient.put(`/admin/donations/allocations/${year}`, { text }),
+  updateAllocation: (year, textOrData, allocations) => {
+    const data = textOrData && typeof textOrData === "object"
+      ? textOrData
+      : { ...(textOrData === undefined ? {} : { text: textOrData }), ...(allocations === undefined ? {} : { allocations }) };
+    return apiClient.put(`/admin/donations/allocations/${year}`, data);
+  },
   changeCredentials: (data) => apiClient.put("/admin/change-credentials", data),
 };
 
@@ -40,7 +45,6 @@ export const donationService = {
       return { data: { years: [parisYear] } };
     }
   },
-  getAllocation: (year) => apiClient.get(`/donations/allocations/${year}`),
   getSummary: async (year) => {
     const emptySummary = {
       year,
