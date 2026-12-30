@@ -46,6 +46,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-bottom: 28px;
+  padding: 16px;
+  border: 1px solid #b7dac4;
+  border-radius: 20px;
+  background: #eaf5ee;
 }
 
 .transparency-totals-labels,
@@ -69,7 +73,7 @@
   min-width: 0;
   align-items: center;
   justify-content: center;
-  color: #52665e;
+  color: #33483e;
   text-align: center;
 }
 .transparency-total-label {
@@ -88,10 +92,10 @@
   overflow-wrap: anywhere;
 }
 .transparency-total-primary {
-  border-color: var(--color-green, #007a5e);
-  background: #f0f8f4;
+  border-color: #a8cfb6;
+  background: #f4faf6;
 }
-.transparency-total-primary strong { color: var(--color-green, #007a5e); }
+.transparency-total-primary strong { color: #145a3b; }
 .transparency-totals-note {
   margin: 0;
   color: #52665e;
