@@ -1,6 +1,7 @@
 import express from "express";
 import { Op } from "sequelize";
 import Donation from "../models/Donation.js";
+import DonationAllocation from "../models/DonationAllocation.js";
 import { sendDonConfirmationEmail, sendAdminNotificationEmail } from "../utils/send-email.js";
 
 const router = express.Router();
@@ -146,6 +147,22 @@ router.get("/years", async (_req, res) => {
   } catch (error) {
     console.error("Erreur years :", error);
     return res.status(500).json({ error: error.message });
+  }
+});
+
+// Texte public d'affectation des dons, sans donnée nominative.
+router.get("/allocations/:year", async (req, res) => {
+  const year = Number(req.params.year);
+  if (!/^\d{4}$/.test(req.params.year) || !Number.isInteger(year) || year < 1900 || year > 9999) {
+    return res.status(400).json({ error: "L'année doit être au format YYYY." });
+  }
+
+  try {
+    const allocation = await DonationAllocation.findByPk(year);
+    return res.status(200).json({ year, text: allocation?.text || "" });
+  } catch (error) {
+    console.error("Erreur récupération affectation des dons :", error);
+    return res.status(500).json({ error: "Erreur serveur" });
   }
 });
 

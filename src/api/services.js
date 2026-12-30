@@ -9,6 +9,8 @@ export const adminService = {
   deleteDon: (id) => apiClient.delete(`/admin/dons/${id}`),
 
   addManualDonation: (data) => apiClient.post("/admin/manual-donation", data),
+  getAllocation: (year) => apiClient.get(`/donations/allocations/${year}`),
+  updateAllocation: (year, text) => apiClient.put(`/admin/donations/allocations/${year}`, { text }),
   changeCredentials: (data) => apiClient.put("/admin/change-credentials", data),
 };
 
@@ -23,6 +25,7 @@ export const donationService = {
   getDonorsCount: (year) => year === undefined
     ? apiClient.get("/donations/donors/count")
     : apiClient.get("/donations/donors/count", { params: { year } }),
+  getAllocation: (year) => apiClient.get(`/donations/allocations/${year}`),
   getYears: async () => {
     const parisYear = Number(new Intl.DateTimeFormat("en", {
       timeZone: "Europe/Paris", year: "numeric",
@@ -37,6 +40,7 @@ export const donationService = {
       return { data: { years: [parisYear] } };
     }
   },
+  getAllocation: (year) => apiClient.get(`/donations/allocations/${year}`),
   getSummary: async (year) => {
     const emptySummary = {
       year,

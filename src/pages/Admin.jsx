@@ -47,6 +47,9 @@ export default function Admin() {
   const [confirmationMotDePasse, setConfirmationMotDePasse] = useState("");
   const [passwordStrength, setPasswordStrength] = useState("");
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [allocationYear, setAllocationYear] = useState(Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date())));
+  const [allocationText, setAllocationText] = useState("");
+  const [allocationLoading, setAllocationLoading] = useState(false);
 
   const [nomDonateur, setNomDonateur] = useState("");
   const [emailDonateur, setEmailDonateur] = useState("");
@@ -216,6 +219,32 @@ export default function Admin() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    adminService.getAllocation(allocationYear)
+      .then(({ data }) => { if (active) setAllocationText(typeof data?.text === "string" ? data.text : ""); })
+      .catch((err) => {
+        if (active) {
+          setAllocationText("");
+          toast.error(err.message || "Impossible de charger le texte d'affectation.");
+        }
+      });
+    return () => { active = false; };
+  }, [allocationYear]);
+
+  const handleSaveAllocation = async (e) => {
+    e.preventDefault();
+    setAllocationLoading(true);
+    try {
+      await adminService.updateAllocation(allocationYear, allocationText);
+      toast.success(`Texte d'affectation ${allocationYear} enregistré.`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || err.message || t("admin.messages.networkError"));
+    } finally {
+      setAllocationLoading(false);
+    }
+  };
 
   const handleAdminSubmit = async (e) => {
     e.preventDefault();
@@ -402,6 +431,19 @@ export default function Admin() {
           </div>
 
           <div className="admin-v2-grid">
+            <div className="admin-v2-card">
+              <h2>Texte public d’affectation des dons</h2>
+              <p>Expliquez où et à qui les dons de l’année ont été affectés. N’indiquez aucune donnée nominative.</p>
+              <form onSubmit={handleSaveAllocation} className="admin-v2-form">
+                <label htmlFor="allocation-year">Année</label>
+                <input id="allocation-year" type="number" className="admin-v2-input" value={allocationYear} onChange={(e) => setAllocationYear(Number(e.target.value))} min="1900" max="9999" required />
+                <label htmlFor="allocation-text">Explication affichée dans le bilan de transparence</label>
+                <textarea id="allocation-text" className="admin-v2-input" style={{minHeight: "160px"}} value={allocationText} onChange={(e) => setAllocationText(e.target.value)} maxLength="10000" placeholder="Décrivez les actions ou bénéficiaires collectifs soutenus par les dons de cette année…" />
+                <button type="submit" className="v2-btn v2-btn-primary" disabled={allocationLoading}>
+                  {allocationLoading ? "Enregistrement…" : "Enregistrer le texte annuel"}
+                </button>
+              </form>
+            </div>
             <div className="admin-v2-card">
               <h2>{t("admin.dashboard.addAdminTitle")}</h2>
               <form onSubmit={handleAdminSubmit} className="admin-v2-form">

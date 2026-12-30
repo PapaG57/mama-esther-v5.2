@@ -28,6 +28,9 @@ function Footer() {
   const navigate = useNavigate();
 
   const currentYear = new Date().getFullYear();
+  const parisYear = Number(new Intl.DateTimeFormat("en", {
+    timeZone: "Europe/Paris", year: "numeric",
+  }).format(new Date()));
 
   const handleCloseAdminModal = () => {
     setShowAdminModal(false);
@@ -106,6 +109,9 @@ function Footer() {
                 <Link to="/volontariat-emploi">
                   {t("footer.serviceVolunteer")}
                 </Link>
+              </li>
+              <li>
+                <Link to={`/transparence/${parisYear}`}>Transparence</Link>
               </li>
               <li>
                 <Link to="/mentions-legales">{t("footer.serviceLegal")}</Link>

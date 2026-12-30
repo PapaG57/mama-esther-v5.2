@@ -3,6 +3,7 @@ import { hash as _hash, compare as _compare } from "bcrypt";
 import jwt from "jsonwebtoken";
 import Admin from "../models/Admin.js";
 import Donation from "../models/Donation.js";
+import DonationAllocation from "../models/DonationAllocation.js";
 import verifyAdmin from "../middlewares/verifyAdmin.js";
 import { validateDonation } from "../middlewares/validation.js";
 import Joi from "joi";
@@ -201,6 +202,31 @@ router.put("/dons/:id", verifyAdmin, async (req, res) => {
     return res.status(200).json({ message: "Don mis à jour avec succès", donation });
   } catch (err) {
     console.error("Erreur modification don :", err);
+    return res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
+// ✏️ Mettre à jour le texte public d'affectation des dons pour une année.
+router.put("/donations/allocations/:year", verifyAdmin, async (req, res) => {
+  const year = Number(req.params.year);
+  if (!/^\d{4}$/.test(req.params.year) || !Number.isInteger(year) || year < 1900 || year > 9999) {
+    return res.status(400).json({ error: "L'année doit être au format YYYY." });
+  }
+  const schema = Joi.object({ text: Joi.string().allow("").max(10000).required() }).unknown(false);
+  const { error, value } = schema.validate(req.body);
+  if (error) return res.status(400).json({ error: error.details[0].message });
+
+  try {
+    const [allocation] = await DonationAllocation.findOrCreate({
+      where: { year },
+      defaults: { year, text: value.text, updatedAt: new Date() },
+    });
+    if (allocation.text !== value.text) {
+      await allocation.update({ text: value.text, updatedAt: new Date() });
+    }
+    return res.status(200).json({ message: "Texte d'affectation enregistré.", year, text: allocation.text });
+  } catch (err) {
+    console.error("Erreur enregistrement affectation des dons :", err);
     return res.status(500).json({ error: "Erreur serveur" });
   }
 });

@@ -19,6 +19,7 @@ export default function Transparency() {
   const year = validYear ? Number(rawYear) : parisYear;
   const [years, setYears] = useState([year]);
   const [summary, setSummary] = useState(null);
+  const [allocationText, setAllocationText] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -44,6 +45,11 @@ export default function Transparency() {
     }).catch(() => {
       if (active) { setSummary(null); setError(true); }
     }).finally(() => { if (active) setLoading(false); });
+    donationService.getAllocation(year).then(({ data }) => {
+      if (active) setAllocationText(typeof data?.text === "string" ? data.text : "");
+    }).catch(() => {
+      if (active) setAllocationText("");
+    });
     return () => { active = false; };
   }, [year]);
 
@@ -59,11 +65,12 @@ export default function Transparency() {
   }));
   const total = Number(summary?.total) || 0;
   const totals = [
-    ["Total des dons reçus", total],
-    ["Total brut versé", summary?.grossTotal == null ? total : summary.grossTotal],
-    ["Contributions facultatives HelloAsso", summary?.platformContributionsTotal],
-    ["Frais", summary?.feesTotal],
-    ["Net perçu par l’association", summary?.netTotal == null ? total : summary.netTotal],
+    ["Total des dons reçus", euros(total)],
+    ["Total brut versé", euros(summary?.grossTotal == null ? total : summary.grossTotal)],
+    ["Contributions facultatives HelloAsso", euros(summary?.platformContributionsTotal)],
+    ["Frais", euros(summary?.feesTotal)],
+    ["Net perçu par l'association", euros(summary?.netTotal == null ? total : summary.netTotal)],
+    ["Nombre de dons", (Number(summary?.donationsCount) || 0).toLocaleString("fr-FR")],
   ];
 
   return (
@@ -86,16 +93,27 @@ export default function Transparency() {
         {loading && <p className="transparency-notice" role="status">Chargement du bilan…</p>}
         {error && <p className="transparency-notice" role="status">Le bilan n’est pas disponible pour le moment.</p>}
         <section className="transparency-totals" aria-label={`Totaux de l'année ${year}`}>
-          {totals.map(([label, value], index) => (
-            <article className={`transparency-total-card${index === 0 ? " transparency-total-primary" : ""}`} key={label}>
-              <span>{label}</span><strong>{euros(value)}</strong>
-            </article>
-          ))}
-          <article className="transparency-total-card">
-            <span>Nombre de dons</span>
-            <strong>{(Number(summary?.donationsCount) || 0).toLocaleString("fr-FR")}</strong>
-            <small>Il s’agit du nombre de dons, pas de personnes distinctes.</small>
-          </article>
+          <div className="transparency-totals-labels" role="list" aria-label="Libellés des indicateurs">
+            {totals.map(([label], index) => (
+              <article className={`transparency-total-card transparency-total-label${index === 0 ? " transparency-total-primary" : ""}`} key={label} role="listitem">
+                <span>{label}</span>
+              </article>
+            ))}
+          </div>
+          <div className="transparency-totals-values" role="list" aria-label="Valeurs des indicateurs">
+            {totals.map(([label, value], index) => (
+              <article className={`transparency-total-card transparency-total-value${index === 0 ? " transparency-total-primary" : ""}`} key={label} role="listitem" aria-label={`${label} : ${value}`}>
+                <strong>{value}</strong>
+              </article>
+            ))}
+          </div>
+          <p className="transparency-totals-note">Il s’agit du nombre de dons, pas de personnes distinctes.</p>
+        </section>
+        <section className="transparency-panel">
+          <h2>Affectation des dons en {year}</h2>
+          {allocationText.trim()
+            ? <p className="transparency-allocation-text">{allocationText}</p>
+            : <p className="transparency-notice">Les informations sur l’affectation des dons pour cette année ne sont pas encore renseignées.</p>}
         </section>
         <section className="transparency-panel">
           <h2>Répartition mensuelle</h2>
