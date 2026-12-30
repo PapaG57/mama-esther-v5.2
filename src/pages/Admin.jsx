@@ -504,10 +504,12 @@ export default function Admin() {
                       <label>Période
                         <input className="admin-v2-input" type="text" maxLength="100" value={allocation.periode ?? ""} onChange={(e) => updateAllocationField(index, "periode", e.target.value)} />
                       </label>
-                      <label>Note (sans donnée nominative)
+                      <label className="allocation-editor-note">Note (sans donnée nominative)
                         <textarea className="admin-v2-input" maxLength="2000" value={allocation.note ?? ""} onChange={(e) => updateAllocationField(index, "note", e.target.value)} />
                       </label>
-                      <button type="button" className="v2-btn v2-btn-outline-green" onClick={() => setAllocations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Supprimer ce poste</button>
+                      <div className="allocation-editor-row-actions">
+                        <button type="button" className="v2-btn v2-btn-outline-green allocation-delete-button" onClick={() => setAllocations((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Supprimer ce poste</button>
+                      </div>
                     </fieldset>
                   ))}
                 </div>
