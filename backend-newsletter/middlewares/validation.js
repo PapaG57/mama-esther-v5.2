@@ -77,7 +77,7 @@ export const validateDonation = (req, res, next) => {
     message: Joi.string().allow('', null).optional(),
     commentaires: Joi.string().allow('', null).optional(),
     email: Joi.string().email().allow('', null).optional(),
-    contributionPlateforme: Joi.number().min(0).optional(),
+    contributionPlateforme: Joi.number().min(0).default(0),
     frais: Joi.number().min(0).optional(),
     source: Joi.string().allow('', null).optional(),
     admin: Joi.string().allow('', null).optional()

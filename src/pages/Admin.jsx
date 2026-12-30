@@ -51,12 +51,16 @@ export default function Admin() {
   const [nomDonateur, setNomDonateur] = useState("");
   const [emailDonateur, setEmailDonateur] = useState("");
   const [montant, setMontant] = useState("");
+  const [contributionPlateforme, setContributionPlateforme] = useState("0");
   const [commentaires, setCommentaires] = useState("");
   const [source, setSource] = useState("");
   const [sourcePrecise, setSourcePrecise] = useState("");
   const [dons, setDons] = useState([]);
   const [donASupprimer, setDonASupprimer] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [donAEditer, setDonAEditer] = useState(null);
+  const [showEditDonationModal, setShowEditDonationModal] = useState(false);
+  const [editDonationForm, setEditDonationForm] = useState({});
   const [showChangeCredentialsModal, setShowChangeCredentialsModal] = useState(false);
   const [changeCredentials, setChangeCredentials] = useState({
     nouvelIdentifiant: "",
@@ -237,6 +241,7 @@ export default function Admin() {
       nomDonateur,
       email: emailDonateur,
       montant: parseFloat(montant),
+      contributionPlateforme: parseFloat(contributionPlateforme) || 0,
       commentaires,
       source: source === "Autres (préciser)" ? sourcePrecise : source,
     };
@@ -246,12 +251,52 @@ export default function Admin() {
       setNomDonateur("");
       setEmailDonateur("");
       setMontant("");
+      setContributionPlateforme("0");
       setCommentaires("");
       setSource("");
       setSourcePrecise("");
       fetchDons();
     } catch (err) {
       toast.error(err.message || t("admin.messages.networkError"));
+    }
+  };
+
+  const ouvrirEditionDon = (don) => {
+    setDonAEditer(don);
+    setEditDonationForm({
+      nomDonateur: don.nomDonateur || "",
+      email: don.email || "",
+      montant: don.montant ?? "",
+      montantBrut: don.montantBrut ?? don.montant ?? "",
+      contributionPlateforme: don.contributionPlateforme ?? 0,
+      frais: don.frais ?? 0,
+      source: don.source || "",
+      commentaires: don.commentaires || "",
+      date: don.date ? new Date(don.date).toISOString().slice(0, 16) : "",
+    });
+    setShowEditDonationModal(true);
+  };
+
+  const handleEditDonationSubmit = async (e) => {
+    e.preventDefault();
+    if (!donAEditer) return;
+
+    try {
+      await adminService.updateDon(donAEditer._id || donAEditer.id, {
+        ...editDonationForm,
+        email: editDonationForm.email.trim() || null,
+        montant: Number(editDonationForm.montant),
+        montantBrut: Number(editDonationForm.montantBrut),
+        contributionPlateforme: Number(editDonationForm.contributionPlateforme),
+        frais: Number(editDonationForm.frais),
+        date: new Date(editDonationForm.date).toISOString(),
+      });
+      toast.success("Don mis à jour avec succès.");
+      setShowEditDonationModal(false);
+      setDonAEditer(null);
+      await fetchDons();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || t("admin.messages.networkError"));
     }
   };
 
@@ -383,7 +428,8 @@ export default function Admin() {
               <form onSubmit={handleManualDonation} className="admin-v2-form">
                 <input type="text" className="admin-v2-input" placeholder={t("admin.forms.donatorName")} value={nomDonateur} onChange={(e) => setNomDonateur(e.target.value)} required />
                 <input type="email" className="admin-v2-input" placeholder="Email du donateur (pour remerciement)" value={emailDonateur} onChange={(e) => setEmailDonateur(e.target.value)} />
-                <input type="number" className="admin-v2-input" placeholder={t("admin.forms.amount")} value={montant} onChange={(e) => setMontant(e.target.value)} required />
+                <input type="number" className="admin-v2-input" placeholder={t("admin.forms.amount")} value={montant} onChange={(e) => setMontant(e.target.value)} min="0.01" step="0.01" required />
+                <input type="number" className="admin-v2-input" placeholder="Contribution plateforme (€) — 0 par défaut" value={contributionPlateforme} onChange={(e) => setContributionPlateforme(e.target.value)} min="0" step="0.01" />
                 <select className="admin-v2-input" value={source} onChange={(e) => setSource(e.target.value)} required>
                   <option value="">{t("admin.forms.source")}</option>
                   <option value="Chèque">{t("admin.forms.sourceCheque")}</option>
@@ -429,7 +475,10 @@ export default function Admin() {
                       <td>{new Date(don.date).toLocaleDateString()}</td>
                       <td>
                         <div className="admin-v2-actions">
-                          <button className="admin-v2-btn-icon delete" onClick={() => { setDonASupprimer(don); setShowConfirmModal(true); }}>
+                          <button type="button" className="admin-v2-btn-icon" title="Éditer le don" aria-label="Éditer le don" onClick={() => ouvrirEditionDon(don)}>
+                            <FontAwesomeIcon icon={faUserEdit} />
+                          </button>
+                          <button type="button" className="admin-v2-btn-icon delete" title="Supprimer le don" aria-label="Supprimer le don" onClick={() => { setDonASupprimer(don); setShowConfirmModal(true); }}>
                             <FontAwesomeIcon icon={faTrash} />
                           </button>
                         </div>
@@ -478,6 +527,38 @@ export default function Admin() {
             <div style={{marginTop: "30px"}}>
               <button className="v2-btn v2-btn-primary" onClick={() => setShowSuccessModal(false)}>{t("admin.modals.close")}</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showEditDonationModal && (
+        <div className="v2-modal-overlay">
+          <div className="v2-modal" style={{maxWidth: "700px", width: "100%", maxHeight: "90vh", overflowY: "auto"}}>
+            <h2 style={{color: "var(--color-green)"}}>Modifier le don</h2>
+            <form onSubmit={handleEditDonationSubmit} className="admin-v2-form">
+              <label>Nom du donateur</label>
+              <input type="text" className="admin-v2-input" value={editDonationForm.nomDonateur ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, nomDonateur: e.target.value })} minLength="2" maxLength="100" required />
+              <label>Email</label>
+              <input type="email" className="admin-v2-input" value={editDonationForm.email ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, email: e.target.value })} />
+              <label>Montant du don (€)</label>
+              <input type="number" className="admin-v2-input" value={editDonationForm.montant ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, montant: e.target.value })} min="0.01" max="1000000" step="0.01" required />
+              <label>Montant brut (€)</label>
+              <input type="number" className="admin-v2-input" value={editDonationForm.montantBrut ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, montantBrut: e.target.value })} min="0" max="1000000" step="0.01" required />
+              <label>Contribution plateforme (€)</label>
+              <input type="number" className="admin-v2-input" value={editDonationForm.contributionPlateforme ?? "0"} onChange={(e) => setEditDonationForm({ ...editDonationForm, contributionPlateforme: e.target.value })} min="0" step="0.01" required />
+              <label>Frais (€)</label>
+              <input type="number" className="admin-v2-input" value={editDonationForm.frais ?? "0"} onChange={(e) => setEditDonationForm({ ...editDonationForm, frais: e.target.value })} min="0" step="0.01" required />
+              <label>Source</label>
+              <input type="text" className="admin-v2-input" value={editDonationForm.source ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, source: e.target.value })} />
+              <label>Commentaires</label>
+              <textarea className="admin-v2-input" value={editDonationForm.commentaires ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, commentaires: e.target.value })} />
+              <label>Date</label>
+              <input type="datetime-local" className="admin-v2-input" value={editDonationForm.date ?? ""} onChange={(e) => setEditDonationForm({ ...editDonationForm, date: e.target.value })} required />
+              <div style={{display: "flex", gap: "15px", marginTop: "20px"}}>
+                <button type="submit" className="v2-btn v2-btn-primary" style={{flex: 1}}>Enregistrer</button>
+                <button type="button" className="v2-btn v2-btn-outline-green" style={{flex: 1}} onClick={() => { setShowEditDonationModal(false); setDonAEditer(null); }}>Annuler</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

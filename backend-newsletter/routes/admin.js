@@ -5,6 +5,7 @@ import Admin from "../models/Admin.js";
 import Donation from "../models/Donation.js";
 import verifyAdmin from "../middlewares/verifyAdmin.js";
 import { validateDonation } from "../middlewares/validation.js";
+import Joi from "joi";
 
 const { sign } = jwt;
 const router = express.Router();
@@ -155,6 +156,52 @@ router.get("/dons", verifyAdmin, async (req, res) => {
   } catch (err) {
     console.error("Erreur récupération dons :", err);
     res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+
+// ✏️ Route PUT pour modifier un don (protégée)
+router.put("/dons/:id", verifyAdmin, async (req, res) => {
+  const schema = Joi.object({
+    nomDonateur: Joi.string().min(2).max(100),
+    email: Joi.string().email().allow("", null),
+    montant: Joi.number().positive().max(1000000),
+    montantBrut: Joi.number().min(0).max(1000000),
+    contributionPlateforme: Joi.number().min(0),
+    frais: Joi.number().min(0),
+    source: Joi.string().allow("", null),
+    commentaires: Joi.string().allow("", null),
+    date: Joi.date(),
+  }).min(1).unknown(false);
+  const { error, value } = schema.validate(req.body, { abortEarly: true, convert: true });
+  if (error) {
+    return res.status(400).json({ message: error.details[0].message });
+  }
+
+  try {
+    const donation = await Donation.findByPk(req.params.id);
+    if (!donation) {
+      return res.status(404).json({ error: "Don introuvable" });
+    }
+
+    const montant = value.montant ?? Number(donation.montant);
+    const montantBrut = value.montantBrut ?? Number(donation.montantBrut ?? montant);
+    const contributionPlateforme = value.contributionPlateforme ?? (Number(donation.contributionPlateforme) || 0);
+    const frais = value.frais ?? (Number(donation.frais) || 0);
+
+    await donation.update({
+      ...value,
+      email: value.email === "" ? null : value.email,
+      montant,
+      montantBrut,
+      contributionPlateforme,
+      frais,
+      montantNet: Math.max(0, montantBrut - contributionPlateforme - frais),
+    });
+
+    return res.status(200).json({ message: "Don mis à jour avec succès", donation });
+  } catch (err) {
+    console.error("Erreur modification don :", err);
+    return res.status(500).json({ error: "Erreur serveur" });
   }
 });
 

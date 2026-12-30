@@ -5,7 +5,9 @@ export const adminService = {
   login: (credentials) => apiClient.post("/admin/login", credentials),
   register: (data) => apiClient.post("/admin/register", data),
   getDons: () => apiClient.get("/admin/dons"),
+  updateDon: (id, data) => apiClient.put(`/admin/dons/${id}`, data),
   deleteDon: (id) => apiClient.delete(`/admin/dons/${id}`),
+
   addManualDonation: (data) => apiClient.post("/admin/manual-donation", data),
   changeCredentials: (data) => apiClient.put("/admin/change-credentials", data),
 };
