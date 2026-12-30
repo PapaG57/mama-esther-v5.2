@@ -2,6 +2,7 @@ import express from "express";
 import { Op } from "sequelize";
 import Donation from "../models/Donation.js";
 import DonationAllocation from "../models/DonationAllocation.js";
+import { generateAnnualDonationReportPdf } from "../utils/annual-donation-report-pdf.js";
 import { sendDonConfirmationEmail, sendAdminNotificationEmail } from "../utils/send-email.js";
 
 const router = express.Router();
@@ -147,6 +148,67 @@ router.get("/years", async (_req, res) => {
   } catch (error) {
     console.error("Erreur years :", error);
     return res.status(500).json({ error: error.message });
+  }
+});
+
+// PDF annuel anonymisé (aucun champ d'identité n'est sélectionné).
+router.get("/report/:year/pdf", async (req, res) => {
+  const rawYear = req.params.year;
+  const year = Number(rawYear);
+  if (!/^\d{4}$/.test(rawYear) || !Number.isInteger(year) || year < 1900 || year > 9999) {
+    return res.status(400).json({ error: "L'année demandée doit être au format YYYY." });
+  }
+
+  try {
+    const { startOfYear, endOfYear } = getParisYearBounds(year);
+    const [rows, allocation] = await Promise.all([
+      Donation.findAll({
+        attributes: ["date", "montant", "montantBrut", "contributionPlateforme", "frais", "montantNet", "source"],
+        where: { date: { [Op.between]: [startOfYear, endOfYear] } },
+        order: [["date", "ASC"]],
+        raw: true,
+      }),
+      DonationAllocation.findByPk(year),
+    ]);
+
+    const totalsCents = { total: 0, gross: 0, contributions: 0, fees: 0, net: 0 };
+    const monthCents = new Array(12).fill(0);
+    const donations = rows.map((row) => {
+      const gross = Math.round((Number(row.montantBrut ?? row.montant) || 0) * 100);
+      const contribution = Math.round((Number(row.contributionPlateforme) || 0) * 100);
+      const fees = Math.round((Number(row.frais) || 0) * 100);
+      const net = row.montantNet == null ? Math.round((Number(row.montant) || 0) * 100) : Math.round(Number(row.montantNet) * 100);
+      const parts = getParisDateParts(new Date(row.date));
+      totalsCents.total += gross;
+      totalsCents.gross += gross;
+      totalsCents.contributions += contribution;
+      totalsCents.fees += fees;
+      totalsCents.net += net;
+      monthCents[parts.month - 1] += gross;
+      return {
+        rang: donations.length + 1,
+        montant: Number(row.montant) || 0,
+        dateLabel: new Intl.DateTimeFormat("fr-FR", { timeZone: PARIS_TIME_ZONE, dateStyle: "short" }).format(new Date(row.date)),
+        source: row.source || null,
+      };
+    });
+    const eurosFromCents = (value) => value / 100;
+    const pdf = await generateAnnualDonationReportPdf({
+      year,
+      generatedAt: new Date(),
+      totals: Object.fromEntries(Object.entries(totalsCents).map(([key, value]) => [key, eurosFromCents(value)])),
+      monthly: MONTH_NAMES.map((month, index) => ({ month, total: eurosFromCents(monthCents[index]) })),
+      allocation: { text: allocation?.text || "", allocations: Array.isArray(allocation?.allocations) ? allocation.allocations : [] },
+      donations,
+    });
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="rapport-annuel-${year}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).send(pdf);
+  } catch (error) {
+    console.error("Erreur génération rapport annuel PDF :", error);
+    return res.status(500).json({ error: "Impossible de générer le rapport annuel." });
   }
 });
 

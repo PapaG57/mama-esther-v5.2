@@ -22,6 +22,8 @@ export default function Transparency() {
   const [allocationText, setAllocationText] = useState("");
   const [allocations, setAllocations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState("");
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -37,6 +39,26 @@ export default function Transparency() {
     }).catch(() => { if (active) setYears([...new Set([2025, year, parisYear])].sort((a, b) => b - a)); });
     return () => { active = false; };
   }, [year, parisYear]);
+  const handleAnnualReportDownload = async () => {
+    setReportLoading(true);
+    setReportError("");
+    try {
+      const response = await donationService.getAnnualReport(year);
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rapport-annuel-${year}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadError) {
+      setReportError(downloadError.message || "Impossible de générer le rapport annuel PDF. Réessayez dans quelques instants.");
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -95,8 +117,11 @@ export default function Transparency() {
           <select id="transparency-year" value={year} onChange={(event) => navigate(`/transparence/${event.target.value}`)}>
             {years.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <button className="v2-btn v2-btn-outline-green" type="button" disabled>Rapport Annuel PDF — bientôt disponible</button>
+          <button className="v2-btn v2-btn-outline-green" type="button" onClick={handleAnnualReportDownload} disabled={reportLoading}>
+            {reportLoading ? "Génération du PDF…" : "Télécharger le rapport annuel PDF"}
+          </button>
         </div>
+        {reportError && <p className="transparency-notice" role="alert">{reportError}</p>}
         {loading && <p className="transparency-notice" role="status">Chargement du bilan…</p>}
         {error && <p className="transparency-notice" role="status">Le bilan n’est pas disponible pour le moment.</p>}
         <section className="transparency-totals" aria-label={`Totaux de l'année ${year}`}>

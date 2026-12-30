@@ -31,6 +31,7 @@ export const donationService = {
     ? apiClient.get("/donations/donors/count")
     : apiClient.get("/donations/donors/count", { params: { year } }),
   getAllocation: (year) => apiClient.get(`/donations/allocations/${year}`),
+  getAnnualReport: (year) => apiClient.get(`/donations/report/${year}/pdf`, { responseType: "blob" }),
   getYears: async () => {
     const parisYear = Number(new Intl.DateTimeFormat("en", {
       timeZone: "Europe/Paris", year: "numeric",
