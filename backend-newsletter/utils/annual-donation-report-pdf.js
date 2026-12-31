@@ -31,12 +31,27 @@ const reportHtml = ({ year, generatedAt, totals, monthly, allocation, donations 
 };
 
 export const generateAnnualDonationReportPdf = async (report) => {
-  const browser = await puppeteer.launch({ headless: "new", args: ["--no-sandbox", "--disable-setuid-sandbox"] });
+  let browser;
   try {
+    browser = await puppeteer.launch({ headless: "new", args: ["--no-sandbox", "--disable-setuid-sandbox"] });
     const page = await browser.newPage();
     await page.setContent(reportHtml(report), { waitUntil: "domcontentloaded", timeout: 30000 });
     return Buffer.from(await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true }));
+  } catch (error) {
+    const publicMessage = error.message?.includes("Could not find Chrome") || error.message?.includes("Could not find Chromium")
+      ? "Chromium n'est pas installé ou n'est pas accessible pour Puppeteer."
+      : error.message?.includes("Failed to launch") || error.message?.includes("spawn")
+        ? "Puppeteer n'a pas pu démarrer Chromium. Vérifiez la configuration serveur et les dépendances système."
+        : "Puppeteer a échoué pendant le rendu du document PDF.";
+    const wrappedError = new Error(`Erreur de génération PDF (${error.name || "PuppeteerError"}).`);
+    wrappedError.cause = error;
+    wrappedError.publicMessage = publicMessage;
+    throw wrappedError;
   } finally {
-    await browser.close();
+    if (browser) {
+      await browser.close().catch((closeError) => {
+        console.error("Fermeture Chromium échouée après génération PDF.", closeError.message);
+      });
+    }
   }
 };

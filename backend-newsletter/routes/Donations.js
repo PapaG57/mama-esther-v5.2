@@ -1,5 +1,5 @@
 import express from "express";
-import { Op } from "sequelize";
+import { Op, QueryTypes } from "sequelize";
 import Donation from "../models/Donation.js";
 import DonationAllocation from "../models/DonationAllocation.js";
 import { generateAnnualDonationReportPdf } from "../utils/annual-donation-report-pdf.js";
@@ -124,6 +124,37 @@ const getRequestedYear = (req, res) => {
   return year;
 };
 
+const getAnnualAllocationForReport = async (year) => {
+  const query = (sql) => DonationAllocation.sequelize.query(sql, {
+    replacements: { year },
+    type: QueryTypes.SELECT,
+  });
+
+  try {
+    const [row] = await query('SELECT "year", "text", "allocations" FROM "donation_allocations" WHERE "year" = :year LIMIT 1');
+    return {
+      text: typeof row?.text === "string" ? row.text : "",
+      allocations: Array.isArray(row?.allocations) ? row.allocations : [],
+    };
+  } catch (error) {
+    const code = error.original?.code || error.parent?.code;
+    if (code === "42703") {
+      // Existing table, but JSONB migration is pending: preserve legacy free text.
+      try {
+        const [row] = await query('SELECT "year", "text" FROM "donation_allocations" WHERE "year" = :year LIMIT 1');
+        return { text: typeof row?.text === "string" ? row.text : "", allocations: [] };
+      } catch (fallbackError) {
+        if ((fallbackError.original?.code || fallbackError.parent?.code) === "42P01") {
+          return { text: "", allocations: [] };
+        }
+        throw fallbackError;
+      }
+    }
+    if (code === "42P01") return { text: "", allocations: [] };
+    throw error;
+  }
+};
+
 const getDonationAggregate = async (year) => {
   const { startOfYear, endOfYear } = getParisYearBounds(year);
   const where = { date: { [Op.between]: [startOfYear, endOfYear] } };
@@ -168,12 +199,12 @@ router.get("/report/:year/pdf", async (req, res) => {
         order: [["date", "ASC"]],
         raw: true,
       }),
-      DonationAllocation.findByPk(year),
+      getAnnualAllocationForReport(year),
     ]);
 
     const totalsCents = { total: 0, gross: 0, contributions: 0, fees: 0, net: 0 };
     const monthCents = new Array(12).fill(0);
-    const donations = rows.map((row) => {
+    const donations = rows.map((row, index) => {
       const gross = Math.round((Number(row.montantBrut ?? row.montant) || 0) * 100);
       const contribution = Math.round((Number(row.contributionPlateforme) || 0) * 100);
       const fees = Math.round((Number(row.frais) || 0) * 100);
@@ -186,7 +217,7 @@ router.get("/report/:year/pdf", async (req, res) => {
       totalsCents.net += net;
       monthCents[parts.month - 1] += gross;
       return {
-        rang: donations.length + 1,
+        rang: index + 1,
         montant: Number(row.montant) || 0,
         dateLabel: new Intl.DateTimeFormat("fr-FR", { timeZone: PARIS_TIME_ZONE, dateStyle: "short" }).format(new Date(row.date)),
         source: row.source || null,
@@ -208,7 +239,11 @@ router.get("/report/:year/pdf", async (req, res) => {
     return res.status(200).send(pdf);
   } catch (error) {
     console.error("Erreur génération rapport annuel PDF :", error);
-    return res.status(500).json({ error: "Impossible de générer le rapport annuel." });
+    const response = { error: "Impossible de générer le rapport annuel PDF." };
+    if (process.env.NODE_ENV !== "production" && error.publicMessage) {
+      response.detail = error.publicMessage;
+    }
+    return res.status(500).json(response);
   }
 });
 
