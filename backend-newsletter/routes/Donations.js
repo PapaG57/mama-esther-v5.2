@@ -1,5 +1,6 @@
 import express from "express";
 import { Op, QueryTypes } from "sequelize";
+import rateLimit from "express-rate-limit";
 import Donation from "../models/Donation.js";
 import DonationAllocation from "../models/DonationAllocation.js";
 import { generateAnnualDonationReportPdf } from "../utils/annual-donation-report-pdf.js";
@@ -182,8 +183,18 @@ router.get("/years", async (_req, res) => {
   }
 });
 
+const annualReportPdfLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({
+    error: "Trop de demandes de rapport PDF. Réessaie dans un instant.",
+  }),
+});
+
 // PDF annuel anonymisé (aucun champ d'identité n'est sélectionné).
-router.get("/report/:year/pdf", async (req, res) => {
+router.get("/report/:year/pdf", annualReportPdfLimiter, async (req, res) => {
   const rawYear = req.params.year;
   const year = Number(rawYear);
   if (!/^\d{4}$/.test(rawYear) || !Number.isInteger(year) || year < 1900 || year > 9999) {

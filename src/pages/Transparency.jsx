@@ -53,7 +53,18 @@ export default function Transparency() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (downloadError) {
-      setReportError(downloadError.message || "Impossible de générer le rapport annuel PDF. Réessayez dans quelques instants.");
+      const response = downloadError.original?.response || downloadError.response;
+      const status = downloadError.status || response?.status;
+      if (status === 429) {
+        const retryAfterHeader = response?.headers?.["retry-after"] || response?.headers?.get?.("Retry-After");
+        const retryAfterSeconds = Number(retryAfterHeader);
+        const retryDelay = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? ` Réessaie dans ${Math.ceil(retryAfterSeconds)} seconde${Math.ceil(retryAfterSeconds) === 1 ? "" : "s"}.`
+          : " Réessaie dans un instant.";
+        setReportError(`Trop de demandes de rapport PDF.${retryDelay}`);
+      } else {
+        setReportError(downloadError.message || "Impossible de générer le rapport annuel PDF. Réessaie dans un instant.");
+      }
     } finally {
       setReportLoading(false);
     }
