@@ -111,7 +111,7 @@ function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to={`/transparence/${parisYear}`}>Transparence</Link>
+                <Link to={`/transparence/${parisYear}`} aria-label="Bilan & transparence des dons" title="Bilan & transparence des dons">Bilan &amp; transparence des dons</Link>
               </li>
               <li>
                 <Link to="/mentions-legales">{t("footer.serviceLegal")}</Link>
